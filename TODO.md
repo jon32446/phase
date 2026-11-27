@@ -10,7 +10,7 @@ See the [README](README.md) for current capabilities and the [diary guide](docs/
 
 - [ ] Show richer bleeding-duration and intensity summaries while distinguishing complete observations from gaps.
 
-- [ ] Measure prediction accuracy using saved forecasts or clearly labelled walk-forward backtests. Report sample count, date error, and estimated-window coverage without using future information.
+- [ ] Measure how the best-estimate date and range perform using saved forecasts or clearly labelled walk-forward backtests. Report sample count, exact and within-one-day hits, date error, and range coverage without using future information.
 
 - [x] Explore better-calibrated period estimates when suitable evaluation data exists. Retain transparent baselines and explanations for withheld estimates.
 

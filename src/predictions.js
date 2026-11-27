@@ -4,20 +4,23 @@ import {
   startsInSpan, summarizeIntervals
 } from './history.js';
 
-export const PREDICTION_VERSION = 1;
+export const PREDICTION_VERSION = 2;
 const MIN_HISTORY = 3;
 const HISTORY_LIMIT = 6;
 
 const usable = (interval) => ['complete', 'provisional'].includes(interval.status);
 const sameStarts = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+function median(sorted) {
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 function baseline(intervals) {
   const lengths = intervals.filter(usable).slice(-HISTORY_LIMIT)
     .map((interval) => interval.days).sort((a, b) => a - b);
   if (lengths.length < MIN_HISTORY) return null;
-  const middle = Math.floor(lengths.length / 2);
-  const median = lengths.length % 2 ? lengths[middle] : (lengths[middle - 1] + lengths[middle]) / 2;
-  return { threshold: median * 1.5, count: lengths.length };
+  return { threshold: median(lengths) * 1.5, count: lengths.length };
 }
 
 export function validateDismissal(value) {
@@ -118,11 +121,13 @@ export function deriveInsights(records, reviews, dismissals, today) {
   } else if (eligible.length < MIN_HISTORY) {
     forecast = { status: 'insufficient' };
   } else {
-    const lengths = eligible.map((interval) => interval.days);
+    const lengths = eligible.map((interval) => interval.days).sort((a, b) => a - b);
     try {
-      const start = addDays(base.starts.at(-1), Math.max(1, Math.min(...lengths) - 2));
-      const end = addDays(base.starts.at(-1), Math.max(...lengths) + 2);
-      forecast = { status: today > end ? 'passed' : 'available', start, end };
+      const anchor = base.starts.at(-1);
+      const start = addDays(anchor, Math.max(1, lengths[0] - 2));
+      const end = addDays(anchor, lengths.at(-1) + 2);
+      const bestDate = addDays(anchor, Math.round(median(lengths)));
+      forecast = { status: today > end ? 'passed' : 'available', start, end, bestDate };
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       forecast = { status: 'unavailable', reason: 'The estimated dates fall outside the supported calendar.' };

@@ -246,6 +246,11 @@ function renderForecast(forecast) {
   $('estimate-text').textContent = hasRange ? dateRange(forecast.start, forecast.end) :
     forecast.status === 'blocked' ? 'A quick check first.' :
     forecast.status === 'insufficient' ? 'Getting to know your rhythm.' : 'No estimate just now.';
+  const bestEstimate = $('estimate-best-date');
+  const bestDate = bestEstimate.firstElementChild;
+  bestEstimate.hidden = !hasRange;
+  bestDate.dateTime = hasRange ? forecast.bestDate : '';
+  bestDate.textContent = hasRange ? shortDate(forecast.bestDate) : '';
   $('estimate-note').textContent = forecast.status === 'passed' ?
     'This estimated window has passed. These dates remain based on your last recorded period start.' :
     forecast.status === 'available' ?
@@ -258,9 +263,11 @@ function renderForecast(forecast) {
   $('estimate-sample').hidden = !hasRange;
   $('estimate-sample').textContent = hasRange ?
     `Based on ${forecast.sampleCount} intervals, including ${forecast.provisionalCount} you haven't confirmed.` : '';
-  $('estimate-method').textContent = ['available', 'passed'].includes(forecast.status) ?
-    `Based on ${forecast.sampleCount} usable intervals among the latest six, including ${forecast.provisionalCount} provisional. The range extends two days on either side of your shortest and longest intervals. It starts at least one day after your latest recorded start. We haven't established how reliably this range predicts a period start. Do not use it for contraception. The window does not move forward when it passes.` :
+  $('estimate-method').textContent = hasRange ?
+    `Based on ${forecast.sampleCount} usable intervals among the latest six, including ${forecast.provisionalCount} provisional. The range extends two days on either side of your shortest and longest intervals. It starts at least one day after your latest recorded start.` :
     'Estimates need at least three eligible intervals among the latest six. Uncertain history needs checking before an estimate can be shown. Intervals with missing starts are left out of the calculation. Phase cannot provide medical or contraception advice.';
+  $('estimate-best-method').hidden = !hasRange;
+  $('estimate-limits').hidden = !hasRange;
   $('view-checkins').hidden = forecast.status !== 'blocked' &&
     !(forecast.status === 'insufficient' && records.size > 0);
   $('view-checkins').disabled = busy || !storage;

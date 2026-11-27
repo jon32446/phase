@@ -32,9 +32,18 @@ test('forecasts require three intervals and use shortest/longest lengths with tw
   const result = insights(records, [], 5);
   assert.deepEqual(result.forecast, {
     status: 'available', start: addDays(records.at(-1).date, 23),
-    end: addDays(records.at(-1).date, 34), sampleCount: 3, provisionalCount: 3
+    end: addDays(records.at(-1).date, 34), bestDate: addDays(records.at(-1).date, 28),
+    sampleCount: 3, provisionalCount: 3
   });
   assert.equal(result.history.summary.count, 3);
+});
+
+test('best estimate rounds the median of the same eligible intervals as the range', () => {
+  const records = history([37, 30, 28, 29, 26, 28, 35]);
+  const latest = records.at(-1).date;
+  assert.equal(insights(records).forecast.bestDate, addDays(latest, 29));
+  const missing = review(records, 6, 7, 'missing');
+  assert.equal(insights(records, [missing]).forecast.bestDate, addDays(latest, 28));
 });
 
 test('calendar-day forecast arithmetic handles leap years and refuses unsupported dates', () => {
@@ -95,6 +104,7 @@ test('passed windows keep their dates; an open duration trigger withholds withou
   assert.equal(passed.status, 'passed');
   assert.equal(passed.start, available.start);
   assert.equal(passed.end, available.end);
+  assert.equal(passed.bestDate, available.bestDate);
   assert.equal(insights(records, [], 42).forecast.status, 'passed');
   const long = insights(records, [], 43);
   assert.equal(long.forecast.status, 'blocked');

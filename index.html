@@ -99,12 +99,15 @@
           <div id="forecast" class="forecast-card" aria-live="polite">
             <div class="card-eyebrow"><svg class="icon" aria-hidden="true"><use href="#icon-spark"/></svg><h2 id="estimate-heading">Looking ahead</h2></div>
             <p id="estimate-text" class="estimate-date"></p>
+            <p id="estimate-best-date" class="estimate-best-date" hidden>Best estimate: <time></time></p>
             <p id="estimate-note" class="muted"></p>
             <p id="estimate-sample" class="estimate-sample"></p>
             <button id="view-checkins" class="text-button" type="button" hidden>View history<svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
             <details class="estimate-details">
               <summary>About this estimate</summary>
               <p id="estimate-method"></p>
+              <p id="estimate-best-method" hidden>For the best estimate, we add the middle interval length to your latest start. If there are two middle lengths, we average them and round half days up.</p>
+              <p id="estimate-limits" hidden>We haven't established how reliably this range predicts a period start. Do not use these estimates for contraception. The dates do not move forward when the window passes.</p>
             </details>
           </div>
           <div class="reassurance"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><div><strong>Your diary. Your device.</strong><p>No accounts, no tracking, no sharing your records. Back up what matters in Settings.</p></div></div>

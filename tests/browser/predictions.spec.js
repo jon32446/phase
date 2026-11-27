@@ -57,15 +57,19 @@ for (const path of ['/', '/phase/']) {
     await ready(page, REGULAR, path);
     await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'available');
     await expect(page.locator('#estimate-text')).toHaveText('16 – 20 Nov 2026');
+    await expect(page.locator('#estimate-best-date')).toHaveText('Best estimate: 18 Nov 2026');
+    await expect(page.locator('#estimate-best-date time')).toHaveAttribute('datetime', '2026-11-18');
     await expect(page.locator('#estimate-method')).toContainText('4 usable intervals among the latest six, including 4 provisional');
-    await expect(page.locator('#estimate-method')).toContainText("We haven't established how reliably this range predicts a period start");
-    await expect(page.locator('#estimate-method')).toContainText('Do not use it for contraception');
+    await expect(page.locator('#estimate-limits')).toContainText("We haven't established how reliably this range predicts a period start");
+    await expect(page.locator('#estimate-best-method')).toContainText('middle interval length');
+    await expect(page.locator('#estimate-limits')).toContainText('Do not use these estimates for contraception');
     expect((await state(page)).records).toHaveLength(5);
     expect((await state(page)).reviews).toEqual([]);
     await page.clock.fastForward(13 * 86400000);
     await page.getByRole('button', { name: 'Calendar', exact: true }).click();
     await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'passed');
     await expect(page.locator('#estimate-text')).toHaveText('16 – 20 Nov 2026');
+    await expect(page.locator('#estimate-best-date')).toHaveText('Best estimate: 18 Nov 2026');
     await expect(page.locator('#estimate-note')).toContainText('window has passed');
     await page.reload();
     await expect(page.getByRole('status')).toHaveText('Local records ready.');
@@ -113,9 +117,11 @@ test('a detected historical gap blocks forecasts; confirmation keeps its actual 
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'available');
   await expect(page.locator('#estimate-text')).toHaveText('16 Nov – 10 Dec 2026');
+  await expect(page.locator('#estimate-best-date')).toBeVisible();
   expect((await state(page)).records).toEqual(before.records);
   await page.getByRole('button', { name: 'Undo last edit' }).click();
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'blocked');
+  await expect(page.locator('#estimate-best-date')).toBeHidden();
   expect(await state(page)).toEqual(before);
 });
 
@@ -254,6 +260,7 @@ test('limited-history fallback and dismissal errors remain non-blocking and fit 
   await page.setViewportSize({ width: 320, height: 640 });
   await ready(page, REGULAR.slice(-2));
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'insufficient');
+  await expect(page.locator('#estimate-best-date')).toBeHidden();
   await history(page);
   await expect(page.locator('.checkin-card[data-reason="limited"]')).toHaveCount(2);
   await expect(page.locator('#history-checkins')).toContainText('No general cycle-length cutoff has been applied');

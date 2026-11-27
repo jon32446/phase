@@ -122,6 +122,7 @@ details > p { margin-bottom: .6rem; }
 .card-eyebrow h2 { font-size: .85rem; letter-spacing: 0; }
 .card-eyebrow .icon { width: 18px; height: 18px; }
 .estimate-date { font-family: ui-serif, Georgia, serif; font-size: 1.65rem; line-height: 1.25; letter-spacing: -.04em; }
+.estimate-best-date { margin-top: .35rem; font-size: .85rem; }
 .forecast-card .muted { font-size: .8rem; margin-top: .75rem; }
 .forecast-card .estimate-sample { font-size: .7rem; color: var(--muted); margin-top: .65rem; }
 .forecast-card > .text-button { padding-left: 0; margin-top: .5rem; }
