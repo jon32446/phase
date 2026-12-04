@@ -22,6 +22,7 @@
       <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="icon-start" viewBox="0 0 24 24"><path d="M6 21V4m0 0c4-5 8 5 13 0v10c-5 5-9-5-13 0"/></symbol>
+      <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 7h8m-8 4h8"/></symbol>
       <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
       <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
       <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12"/></symbol>
@@ -91,6 +92,7 @@
               <span><svg class="icon" aria-hidden="true"><use href="#icon-drop"/></svg>Light</span>
               <span><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Medium</span>
               <span><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Heavy</span>
+              <span><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>Has a note</span>
             </div>
             <p>Select days to log several days together, even across months. This never adds period starts.</p>
           </details>
@@ -234,12 +236,20 @@
         <label><input type="radio" name="bleeding" value="heavy"><span class="flow-option"><span class="flow-symbol drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span><span>Heavy</span></span></label>
       </fieldset>
       <label class="checkbox-label period-toggle"><input id="period-start" type="checkbox" name="periodStart"><span><strong>Period started this day</strong><small>Mark the first day of your period.</small></span><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></label>
-      <p id="editor-help" class="field-help">Only this day changes. Unlogged days stay blank.</p>
+      <div class="note-editor">
+        <button id="add-note" class="text-button" type="button" aria-controls="note-field"><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>Add a note</button>
+        <div id="note-field" hidden>
+          <label for="day-note">Note</label>
+          <textarea id="day-note" rows="3" aria-describedby="note-help"></textarea>
+          <p id="note-help" class="field-help">To remove a saved note, erase its text and save.</p>
+        </div>
+      </div>
+      <p id="editor-help" class="field-help">Only this day changes.</p>
       <p id="editor-error" class="error" role="alert" hidden></p>
       <div id="marker-conflict" class="conflict" role="group" aria-labelledby="conflict-message" hidden>
         <p id="conflict-message" role="alert"></p><button id="resolve-conflict" class="danger" type="button"></button><button id="keep-editing" type="button">Keep editing</button>
       </div>
-      <div class="editor-actions day-actions"><button id="save-day" class="primary" type="submit">Save<svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><button id="clear-day" class="danger text-button" type="button">Clear day's record</button></div>
+      <div class="editor-actions day-actions"><button id="save-day" class="primary" type="submit">Save<svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><button id="clear-day" class="danger text-button" type="button">Clear bleeding observation</button></div>
     </form>
   </dialog>
 

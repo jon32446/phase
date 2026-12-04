@@ -82,13 +82,20 @@ async function externalChange(page) {
 for (const path of ['/', '/phase/']) {
   test(`exports and complete JSON restore round-trip all user data under ${path}`, async ({ page }) => {
     await ready(page, path);
+    await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+    await page.locator('#calendar button[data-date="2026-11-06"]').click();
+    await page.getByRole('button', { name: 'Add a note' }).click();
+    await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Synthetic note\nSecond line');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('#day-editor')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const expected = await state(page);
     const jsonEvent = page.waitForEvent('download');
     await page.locator('#export-json').click();
     const json = await jsonEvent;
     expect(json.suggestedFilename()).toBe('phase-backup.json');
     const text = await readFile(await json.path(), 'utf8');
-    expect(JSON.parse(text)).toEqual({ format: 'phase-backup', version: 1, ...expected });
+    expect(JSON.parse(text)).toEqual({ format: 'phase-backup', version: 2, ...expected });
     const csvEvent = page.waitForEvent('download');
     await page.getByText('Need a spreadsheet instead?', { exact: true }).click();
     await page.locator('#export-csv').click();
@@ -98,7 +105,8 @@ for (const path of ['/', '/phase/']) {
       'date,bleeding,periodStart\r\n2026-10-01,medium,true\r\n2026-10-28,medium,true\r\n' +
       '2026-11-01,medium,true\r\n2026-11-05,medium,true\r\n2026-11-07,light,false\r\n');
     await preview(page, text);
-    await expect(page.locator('#data-current')).toHaveText(/5 daily observations.*2 history reviews, 1 check-in/);
+    await expect(page.locator('#data-current')).toHaveText(/5 daily observations.*1 note, 2 history reviews, 1 check-in/);
+    await expect(page.locator('#data-incoming')).toContainText('1 note');
     await expect(page.locator('#confirm-data')).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(page.locator('#preview-import')).toBeFocused();
@@ -138,7 +146,7 @@ test('invalid imports never open a confirmation, alter records, or replace Undo'
   const expected = await state(page);
   const invalid = [
     ['{"records":', /not valid JSON/],
-    ['{"format":"phase-backup","version":2}', /Unsupported/],
+    ['{"format":"phase-backup","version":99}', /Unsupported/],
     [backup({ ...sample, records: [...sample.records, sample.records[0]] }), /Duplicate/],
     [backup({ ...sample, reviews: [{ ...sample.reviews[0], starts: [] }] }), /context/],
     [backup({ ...sample, records: [...sample.records, { date: '2026-11-09', bleeding: 'none', periodStart: false }] }), /future/]
@@ -264,7 +272,7 @@ test('deletion works without a network and clears all stores without touching un
     storage.db.close();
     return { values, unrelated: localStorage.getItem('unrelated-app') };
   })).toEqual({
-    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 3 }],
+    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 4 }],
     unrelated: 'leave alone'
   });
   await context.setOffline(false);

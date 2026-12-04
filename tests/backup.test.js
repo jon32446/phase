@@ -29,8 +29,25 @@ test('JSON round-trip preserves all mutable health state, including stale review
   assert.ok(!sameState(state, reordered));
 });
 
+test('version 1 restores without notes; version 2 preserves standalone and observation notes', () => {
+  const state = sample();
+  const legacy = { format: 'phase-backup', version: 1, ...state };
+  assert.deepEqual(parseBackup(JSON.stringify(legacy), today), state);
+  state.records[0].note = '=1+2\nSynthetic text';
+  state.records.push({ date: today, bleeding: null, periodStart: false, note: 'Standalone note' });
+  assert.throws(() => parseBackup(JSON.stringify(legacy), today), /fields/);
+  const backup = createBackup(state, today);
+  assert.equal(backup.version, 2);
+  assert.deepEqual(parseBackup(JSON.stringify(backup), today), state);
+  const changed = structuredClone(state);
+  changed.records[0].note = 'Edited note';
+  assert.ok(!sameState(state, changed));
+});
+
 test('CSV exports only recorded observations with explicit marker values, sorted by date', () => {
   const state = sample();
+  state.records[0].note = '=1+2\nSynthetic text';
+  state.records.push({ date: today, bleeding: null, periodStart: false, note: 'Standalone note' });
   state.records.reverse();
   assert.equal(createCSV(state, today),
     'date,bleeding,periodStart\r\n2026-10-01,medium,true\r\n2026-10-28,medium,true\r\n2026-11-05,none,false\r\n');
@@ -48,6 +65,9 @@ test('malformed, unsupported, duplicate, future, or inconsistent backups are rej
     [(backup) => { backup.dismissals.push(backup.dismissals[0]); }, /Duplicate/],
     [(backup) => { backup.records[0].bleeding = '=WEBSERVICE("example")'; }, /bleeding/],
     [(backup) => { backup.records[0].bleeding = 'spotting'; }, /period start/],
+    [(backup) => { backup.records[0].note = 42; }, /note/],
+    [(backup) => { backup.records[0].note = ' \n '; }, /note/],
+    [(backup) => { backup.records[2].bleeding = null; }, /needs a bleeding observation or a note/],
     [(backup) => { backup.records[0].date = '2026-02-30'; }, /valid YYYY/],
     [(backup) => { backup.records.push(record('2026-11-09')); }, /future/],
     [(backup) => { backup.reviews[0].starts = []; }, /context/],

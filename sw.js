@@ -1,5 +1,5 @@
 // Bump this for every published change to the application shell.
-const VERSION = '7';
+const VERSION = '9';
 const PREFIX = `phase-shell:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const ASSETS = [

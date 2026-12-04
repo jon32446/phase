@@ -108,13 +108,13 @@ test('clearing a start asks explicitly and Undo restores the record', async ({ p
   await start(page);
   await edit(page, '2026-11-02', 'light', true);
   await day(page, '2026-11-02').click();
-  await page.getByRole('button', { name: "Clear day's record" }).click();
+  await page.getByRole('button', { name: 'Clear bleeding observation' }).click();
   await expect(page.getByRole('button', { name: 'Remove observation and period start' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(editor(page)).not.toBeVisible();
   await expect(day(page, '2026-11-02')).toHaveAccessibleName(/Light, period start/);
   await day(page, '2026-11-02').click();
-  await page.getByRole('button', { name: "Clear day's record" }).click();
+  await page.getByRole('button', { name: 'Clear bleeding observation' }).click();
   await page.getByRole('button', { name: 'Remove observation and period start' }).click();
   await expect(editor(page)).not.toBeVisible();
   expect(await storedRecords(page)).toEqual([]);
@@ -132,11 +132,67 @@ test('ordinary clear persists unknown, and Undo of creation removes only that da
   await expect(day(page, '2026-11-02')).toHaveAccessibleName(/None/);
   await expect(page.getByRole('button', { name: 'Undo last edit' })).not.toBeVisible();
   await day(page, '2026-11-02').click();
-  await page.getByRole('button', { name: "Clear day's record" }).click();
+  await page.getByRole('button', { name: 'Clear bleeding observation' }).click();
   await expect(editor(page)).not.toBeVisible();
   await page.reload();
   await expect(day(page, '2026-11-02')).toHaveAccessibleName(/Not recorded/);
   expect(await storedRecords(page)).toEqual([]);
+});
+
+test('a standalone note persists, stays private on the calendar, and can be removed and undone', async ({ page }) => {
+  await start(page);
+  const date = day(page, '2026-11-02');
+  const note = page.getByRole('textbox', { name: 'Note', exact: true });
+  const text = 'Synthetic note\n<example> second line';
+  await date.click();
+  await expect(note).toBeHidden();
+  await page.getByRole('button', { name: 'Add a note' }).press('Enter');
+  await expect(note).toBeFocused();
+  await note.fill(text);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(editor(page)).not.toBeVisible();
+  await expect(date).toBeFocused();
+  await page.reload();
+  await expect(date).toHaveAccessibleName(/Not recorded, has a note$/);
+  await expect(date).not.toContainText('Synthetic note');
+  await date.click();
+  await expect(note).toHaveValue(text);
+  await note.fill('Unsaved draft');
+  await page.keyboard.press('Escape');
+  await date.click();
+  await expect(note).toHaveValue(text);
+  await note.fill(' \n ');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(date).not.toHaveAccessibleName(/has a note/);
+  await page.getByRole('button', { name: 'Undo last edit' }).click();
+  await date.click();
+  await expect(note).toHaveValue(text);
+});
+
+test('single and bulk observation changes preserve notes, including when a start is removed', async ({ page }) => {
+  await start(page);
+  const date = day(page, '2026-11-02');
+  await date.click();
+  await page.getByRole('radio', { name: 'Light', exact: true }).check();
+  await page.getByLabel('Period started this day').check();
+  await page.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Synthetic note');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(date).toHaveAccessibleName(/Light, period start, has a note/);
+  await date.click();
+  await page.getByRole('button', { name: 'Clear bleeding observation' }).click();
+  await page.getByRole('button', { name: 'Remove observation and period start' }).click();
+  await expect(date).toHaveAccessibleName(/Not recorded, has a note/);
+  await selectDays(page, ['2026-11-02', '2026-11-03']);
+  await applyBulk(page, 'medium');
+  await expect(date).toHaveAccessibleName(/Medium, has a note/);
+  await selectDays(page, ['2026-11-02', '2026-11-03']);
+  await applyBulk(page, 'clear');
+  expect(await storedRecords(page)).toEqual([
+    { date: '2026-11-02', bleeding: null, periodStart: false, note: 'Synthetic note' }
+  ]);
 });
 
 test('Undo survives elapsed time, navigation, cancelled and unchanged edits', async ({ page }) => {
@@ -276,6 +332,7 @@ test('stale edits and Undo do not overwrite another tab-like change', async ({ p
 });
 
 test('unavailable storage fails visibly without offering successful edits', async ({ page }) => {
+  await page.clock.install({ time: FIXED_TIME });
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { value: undefined });
   });

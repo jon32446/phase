@@ -101,7 +101,9 @@ main { max-width: 1120px; margin: auto; padding: 2.75rem 2rem 8rem; }
 .day-value .icon + .icon { margin-left: -2px; }
 .day[data-bleeding="none"] .day-value { color: #827987; }
 .day-value .spotting-mark { width: 4px; height: 4px; box-shadow: 5px 3px 0 currentColor; margin-right: 5px; }
-.day-start { position: absolute; right: 3px; top: 4px; width: 12px; height: 12px; color: var(--accent); stroke-width: 2; }
+.day-start, .day-note { position: absolute; top: 4px; width: 12px; height: 12px; color: var(--accent); stroke-width: 2; }
+.day-start { right: 3px; }
+.day-note { left: 3px; }
 .day[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .day-selection { position: absolute; bottom: 1px; right: 1px; background: var(--accent); color: white; border-radius: 50%; width: 13px; height: 13px; display: grid; place-items: center; }
 .day-selection .icon { width: 11px; height: 11px; }
@@ -247,6 +249,11 @@ input[type="checkbox"] { width: 21px; height: 21px; flex-shrink: 0; margin: 0; c
 .period-toggle small { display: block; color: var(--muted); font-size: .7rem; font-weight: 400; }
 .period-toggle .icon { margin-left: auto; width: 19px; height: 19px; color: var(--accent); }
 .period-toggle:has(input:checked) { background: var(--accent-soft); border-color: #ad8ca2; }
+.note-editor { margin-top: .75rem; }
+.note-editor button { gap: .45rem; }
+.note-editor label { display: block; font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
+.note-editor textarea { display: block; width: 100%; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 12px; background: #fffdf9; color: var(--ink); font: inherit; font-size: max(1rem, 16px); line-height: 1.5; resize: vertical; }
+.note-editor .field-help { margin: .35rem 0 0; }
 .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.25rem; }
 .editor-actions button { flex-grow: 1; font-size: .8rem; }
 .day-actions { flex-direction: column; align-items: stretch; }
@@ -328,6 +335,10 @@ input[type="date"] { display: block; width: 100%; min-width: 0; min-height: 44px
   .update-notice { align-items: flex-start; flex-direction: column; }
   dialog { padding: 1.4rem; max-height: 90dvh; border-radius: 22px; }
   #day-editor { margin-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  #day-editor:has(#note-field:not([hidden])) #editor-current { margin-bottom: .85rem; }
+  #day-editor:has(#note-field:not([hidden])) .flow-option { min-height: 58px; gap: .3rem; padding-block: .4rem; }
+  #day-editor:has(#note-field:not([hidden])) .period-toggle { margin-top: .65rem; padding-block: .6rem; }
+  #day-editor:has(#note-field:not([hidden])) .editor-actions { margin-top: .75rem; }
 }
 @media (max-width: 380px) {
   .app-header { padding-inline: .8rem; }
@@ -346,7 +357,9 @@ input[type="date"] { display: block; width: 100%; min-width: 0; min-height: 44px
   .month-controls { gap: 0; }
   .month-controls .text-button { margin: 0; }
   .day { min-height: 56px; }
-  .day-start { right: 1px; width: 11px; }
+  .day-start, .day-note { width: 11px; }
+  .day-start { right: 1px; }
+  .day-note { left: 1px; }
   dialog { padding: 1.1rem; width: 96vw; }
   .flow-option { min-height: 78px; }
   .period-toggle { padding: .8rem; }

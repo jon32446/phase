@@ -10,6 +10,12 @@ Blank days have no entry. Choose **No bleeding** when you want to record that ob
 
 Use **Select days** to edit bleeding observations across multiple dates or months. If an edit would conflict with an existing period-start marker, Phase asks you to resolve it before saving.
 
+### Write and read notes
+
+Open a day and choose **Add a note**. Write what you want to remember and choose **Save**. You can leave the bleeding choices blank when you only want to write a note.
+
+A note icon marks the date in the calendar. Open that date to read or edit its note. To remove the note, erase its text and save. Clearing bleeding observations on one day or several days keeps saved notes. Notes do not affect cycle estimates.
+
 ### Undo an edit
 
 The save confirmation offers **Undo**. If you dismiss the confirmation or change tabs, **Undo last edit** remains in the header.
@@ -42,7 +48,7 @@ The estimated range is an engineering heuristic, not a calibrated confidence int
 
 ## Back up or move your diary
 
-In Settings, **Save a backup** downloads `phase-backup.json`. It includes observations, period starts, history-review answers, and check-in dismissals. Everything is read locally without uploading your diary.
+In Settings, **Save a backup** downloads `phase-backup.json`. It includes notes, observations, period starts, history-review answers, and check-in dismissals. Everything is read locally without uploading your diary.
 
 Keep this unencrypted file somewhere secure. Browser storage can be lost, including when you clear site data. Installation and offline caching do not provide a backup.
 
@@ -52,13 +58,15 @@ Choose a JSON backup with **Preview restore**. Phase validates the file and show
 
 **Restoring replaces your entire diary. It does not merge entries and cannot be undone.** Save a backup of your current diary first if you want to keep it. An empty backup intentionally replaces the diary with no records.
 
+Phase can restore older backups. Check the note count in the preview: if the incoming backup has no notes, restoring it removes any notes currently in the diary. Older copies of Phase need to update before they can restore the new backup format.
+
 Invalid backups and failed writes leave existing data intact. If your stored diary changes while a preview is open, open a fresh preview before confirming.
 
 To move between devices, browsers, or hosting addresses, save a backup in the old location and restore it in the new one. There is no automatic sync.
 
 ### Export a spreadsheet
 
-Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes recorded daily observations and period-start markers. It leaves out unrecorded days, history reviews, and check-in dismissals.
+Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes recorded daily observations and period-start markers. It leaves out notes, days without a bleeding observation, history reviews, and check-in dismissals.
 
 CSV is for working with observations in other tools. Use JSON for a complete backup that Phase can restore. Both formats are unencrypted.
 

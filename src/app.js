@@ -113,8 +113,8 @@ function renderCalendar() {
     button.className = 'day';
     button.dataset.date = date;
     button.dataset.bleeding = record?.bleeding ?? 'unknown';
-    const observation = record ? BLEEDING_LABELS[record.bleeding] : 'Not recorded';
-    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${record?.periodStart ? ', period start' : ''}${date > today ? ', future date, view-only' : ''}`);
+    const observation = BLEEDING_LABELS[record?.bleeding] ?? 'Not recorded';
+    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${record?.periodStart ? ', period start' : ''}${record?.note ? ', has a note' : ''}${date > today ? ', future date, view-only' : ''}`);
     if (date === today) button.setAttribute('aria-current', 'date');
     button.disabled = date > today || busy;
     if (selectionMode) button.setAttribute('aria-pressed', String(selectedDates.has(date)));
@@ -135,6 +135,7 @@ function renderCalendar() {
     }
     button.append(number, value);
     if (record?.periodStart) button.append(icon('start', 'day-start'));
+    if (record?.note) button.append(icon('note', 'day-note'));
     if (selectionMode && selectedDates.has(date)) {
       const marker = document.createElement('span');
       marker.className = 'day-selection';
@@ -406,8 +407,8 @@ function setBusy(value) {
     $(id).setAttribute('aria-busy', String(value));
   }
   if (!value) {
-    $('clear-day').disabled = original == null;
-    $('clear-day').hidden = original == null;
+    $('clear-day').disabled = original?.bleeding == null;
+    $('clear-day').hidden = original?.bleeding == null;
   }
   $('undo').disabled = value;
   $('undo-notice').disabled = value;
@@ -439,12 +440,15 @@ async function openEditor(date, focusTarget) {
     applyState(state);
     editing = true;
     $('editor-heading').textContent = shortDate(date);
-    $('editor-current').textContent = latest ?
+    $('editor-current').textContent = latest?.bleeding != null ?
       `Recorded: ${BLEEDING_LABELS[latest.bleeding]}${latest.periodStart ? ', period start' : ''}.` :
-      'Nothing logged yet. Start with what you remember.';
-    $('editor-help').textContent = 'Only this day changes. Unlogged days stay blank.';
+      latest?.note ? 'No bleeding observation recorded.' : 'Nothing logged yet. Start with what you remember.';
+    $('editor-help').textContent = 'Only this day changes.';
     setChoice('bleeding', latest?.bleeding ?? '');
     $('period-start').checked = latest?.periodStart ?? false;
+    $('day-note').value = latest?.note ?? '';
+    $('note-help').hidden = !latest?.note;
+    showNoteField(Boolean(latest?.note));
     $('editor-error').hidden = true;
     clearConflict();
     setBusy(false);
@@ -461,6 +465,7 @@ function closeEditor() {
 }
 
 $('day-editor').addEventListener('close', () => {
+  $('day-note').value = '';
   editing = false;
   refreshUpdate();
   clearConflict();
@@ -479,7 +484,7 @@ for (const [dialog, form] of [
   });
   $(dialog).addEventListener('keydown', (event) => {
     if (event.key !== 'Tab') return;
-    const controls = [...$(form).querySelectorAll('button, input, select, summary')]
+    const controls = [...$(form).querySelectorAll('button, input, select, summary, textarea')]
       .filter((control) => !control.disabled && control.getClientRects().length > 0 &&
         (control.type !== 'radio' || control.checked ||
           !$(form).querySelector(`input[name="${control.name}"]:checked`)));
@@ -645,15 +650,23 @@ function describeEdit(changes, reviewChanges) {
   }
   if (changes.length === 1) {
     const { date, previous, next } = changes[0];
-    if (!next) return `Cleared ${shortDate(date)}.`;
+    const noteChange = previous?.note !== next?.note ?
+      next?.note ? 'Note saved' : 'Note removed' : '';
+    const note = noteChange ? ` ${noteChange}.` : '';
+    if ((previous?.bleeding ?? null) === (next?.bleeding ?? null) &&
+        Boolean(previous?.periodStart) === Boolean(next?.periodStart) && noteChange) {
+      return `${noteChange} for ${shortDate(date)}.`;
+    }
+    if (!next) return `Cleared ${shortDate(date)}.${note}`;
+    if (next.bleeding === null) return `Cleared bleeding observation for ${shortDate(date)}.${note}`;
     const flow = next.bleeding === 'none' ? 'no bleeding' :
       next.bleeding === 'spotting' ? 'spotting' : `${next.bleeding} flow`;
     const start = next.periodStart ? ' Period start recorded.' :
       previous?.periodStart ? ' Period start removed.' : '';
-    return `Recorded ${flow} for ${shortDate(date)}.${start}`;
+    return `Recorded ${flow} for ${shortDate(date)}.${start}${note}`;
   }
   const dates = changes.map((change) => change.date).sort();
-  return `${changes.every((change) => !change.next) ? 'Cleared' : 'Updated'} ${changes.length} days (${dateRange(dates[0], dates.at(-1))}).`;
+  return `${changes.every((change) => change.next?.bleeding == null) ? 'Cleared observations for' : 'Updated'} ${changes.length} days (${dateRange(dates[0], dates.at(-1))}).`;
 }
 
 function offerUndo(result) {
@@ -692,17 +705,48 @@ async function saveRecord(record) {
   }
 }
 
+function showNoteField(show) {
+  $('add-note').hidden = show;
+  $('note-field').hidden = !show;
+}
+
+function editorNote() {
+  const saved = original?.note ?? '';
+  const draft = $('day-note').value;
+  return draft === saved.replace(/\r\n?/g, '\n') ? saved : draft;
+}
+
+$('add-note').addEventListener('click', () => {
+  showNoteField(true);
+  $('day-note').focus();
+});
+
+$('day-note').addEventListener('input', () => {
+  clearConflict();
+  $('editor-error').hidden = true;
+});
+
 $('day-form').addEventListener('submit', (event) => {
   event.preventDefault();
   if (busy) return;
   clearConflict();
-  const bleeding = choice('bleeding');
-  if (!Object.hasOwn(BLEEDING_LABELS, bleeding)) {
-    showEditorError('Choose a bleeding observation to save this day, or close to leave it blank.');
+  const bleeding = choice('bleeding') || null;
+  const note = editorNote();
+  const periodStart = $('period-start').checked;
+  if (bleeding === null && periodStart) {
+    showEditorError('Choose light, medium, or heavy flow to record a period start.');
     focusChoice('bleeding');
     return;
   }
-  const record = { date: selectedDate, bleeding, periodStart: $('period-start').checked };
+  if (bleeding === null && !note.trim()) {
+    if (original?.note) saveRecord(null);
+    else {
+      showEditorError('Choose a bleeding observation or write a note to save this day.');
+      focusChoice('bleeding');
+    }
+    return;
+  }
+  const record = { date: selectedDate, bleeding, periodStart, ...(note.trim() ? { note } : {}) };
   if (record.periodStart && !supportsStart(bleeding)) {
     offerConflict({ ...record, periodStart: false },
       `A period start needs light, medium, or heavy flow. To save ${bleeding === 'none' ? 'no bleeding' : 'spotting'}, remove the period start or choose a different flow.`,
@@ -713,13 +757,19 @@ $('day-form').addEventListener('submit', (event) => {
 });
 
 $('clear-day').addEventListener('click', () => {
-  if (busy || !original) return;
+  if (busy || original?.bleeding == null) return;
   clearConflict();
+  if (editorNote() !== (original.note ?? '')) {
+    showEditorError('Save your note changes before clearing the bleeding observation.');
+    $('day-note').focus();
+    return;
+  }
+  const next = withoutObservation(original);
   if (original.periodStart) {
-    offerConflict(null,
-      'Clearing this day removes both its bleeding observation and its recorded period start. The day will become unknown.',
+    offerConflict(next,
+      'This removes the bleeding observation and period start. Any saved note stays.',
       'Remove observation and period start');
-  } else saveRecord(null);
+  } else saveRecord(next);
 });
 
 $('resolve-conflict').addEventListener('click', () => {
@@ -738,9 +788,13 @@ for (const id of ['bleeding', 'period-start']) {
 $('cancel-editor').addEventListener('click', closeEditor);
 
 function recordSummary(record) {
-  return record ?
+  return record?.bleeding != null ?
     `${BLEEDING_LABELS[record.bleeding]}${record.periodStart ? ', period start' : ', no period-start marker'}` :
-    'Not recorded (unknown)';
+    `Not recorded (unknown)${record?.note ? ', note kept' : ''}`;
+}
+
+function withoutObservation(record) {
+  return record?.note ? { ...record, bleeding: null, periodStart: false } : null;
 }
 
 function updateBulkCommit() {
@@ -755,8 +809,8 @@ async function applyBulkAction(action) {
   const changes = [...selectedDates].sort().map((date) => {
     const previous = records.get(date) ?? null;
     const conflict = Boolean(previous?.periodStart && (action === 'clear' || !supportsStart(action)));
-    const next = action === 'clear' ? null : {
-      date, bleeding: action, periodStart: Boolean(previous?.periodStart && !conflict)
+    const next = action === 'clear' ? withoutObservation(previous) : {
+      ...previous, date, bleeding: action, periodStart: Boolean(previous?.periodStart && !conflict)
     };
     return { date, next, expected: previous };
   });
@@ -1005,8 +1059,11 @@ function updateDataControls() {
 
 function stateCounts(state) {
   const starts = startDates(state.records).length;
-  return `${state.records.length} daily ${state.records.length === 1 ? 'observation' : 'observations'} ` +
+  const observations = state.records.filter((record) => record.bleeding !== null).length;
+  const notes = state.records.filter((record) => record.note).length;
+  return `${observations} daily ${observations === 1 ? 'observation' : 'observations'} ` +
     `(${starts} period ${starts === 1 ? 'start' : 'starts'}), ` +
+    `${notes} ${notes === 1 ? 'note' : 'notes'}, ` +
     `${state.reviews.length} history ${state.reviews.length === 1 ? 'review' : 'reviews'}, ` +
     `${state.dismissals.length} check-in ${state.dismissals.length === 1 ? 'dismissal' : 'dismissals'}.`;
 }
@@ -1026,8 +1083,8 @@ async function previewData(deleting) {
     pendingData = { state, expected, deleting };
     $('data-heading').textContent = deleting ? 'Delete all Phase data?' : 'Replace diary with this backup?';
     $('data-help').textContent = deleting ?
-      'This permanently deletes your saved diary from this browser, including history answers and dismissed check-ins. It clears Undo and cannot be undone. Downloaded files and other devices are unaffected.' :
-      'This replaces your whole diary with the backup, including observations, period starts, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Nothing changes until you confirm.';
+      'This permanently deletes your saved diary from this browser, including notes, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Downloaded files and other devices are unaffected.' :
+      'This replaces your whole diary with the backup, including notes, observations, period starts, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Nothing changes until you confirm.';
     $('data-help').textContent += resetChannel ?
       ' Other open Phase tabs will reload and discard unsaved drafts.' :
       ' Close other Phase tabs to clear any diary data still shown there. Their old edits can no longer be restored.';

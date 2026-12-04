@@ -16,6 +16,8 @@ Older static caches are retained while other windows remain open and cleaned on 
 
 Diary records are held in IndexedDB. All application JavaScript, HTML, CSS, and other runtime assets are hosted with the app. There are no remote fonts, CDN imports, telemetry, or cloud sync. Development dependencies are not shipped as application dependencies.
 
+The notes release raises the IndexedDB version to 4 without rewriting older records. Older connections close on the version change, and older app versions cannot reopen the upgraded database. This prevents their older write paths from dropping notes.
+
 The static shell has a restrictive Content Security Policy. The service worker caches only an explicit list of static application files, never diary records, imports, or exports. Static hosting still receives ordinary website-request metadata, and apps sharing an origin can access its storage. See the [privacy commitment and outstanding origin-isolation work](../README.md#your-data).
 
 Exports read a consistent snapshot from browser storage. Restores validate the whole backup before preview and commit atomically. Restore and deletion check whether the stored diary has changed since preview and require a fresh preview if it has.
@@ -24,11 +26,11 @@ Complete deletion clears saved user data and in-memory diary/editor state withou
 
 ## JSON backup format
 
-**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 1`, and three arrays. The backup version is separate from the internal IndexedDB schema version.
+**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 2`, and three arrays. Restore also accepts version 1, whose daily records have no notes. The backup version is separate from the internal IndexedDB schema version.
 
 | Array | Fields |
 |---|---|
-| `records` | `date`, `bleeding`, Boolean `periodStart` |
+| `records` | `date`, `bleeding` (`null` for a standalone note), Boolean `periodStart`, optional nonblank text `note` |
 | `reviews` | `id`, inclusive `start`/`end` dates, `answer` (`complete`, `missing`, or `unsure`), recorded `starts`, Boolean `needsReview`, Boolean `missingUnresolved` |
 | `dismissals` | `id`, inclusive `start`/`end` dates, `anchor` (the latest start for open spans, otherwise `null`), recorded `starts` |
 
@@ -48,7 +50,7 @@ date,bleeding,periodStart
 
 Rows appear in ascending date order, with one recorded day per row. Dates use `YYYY-MM-DD`. Bleeding is `none`, `spotting`, `light`, `medium`, or `heavy`, and period-start markers are `true` or `false`. For example, the synthetic row `2026-01-03,none,false` records an explicit observation of no bleeding.
 
-Unrecorded dates are omitted. CSV excludes reviews and dismissals and cannot be restored into Phase.
+Dates without a bleeding observation are omitted, including days with only a note. CSV excludes note text, reviews, and dismissals and cannot be restored into Phase.
 
 ## Testing
 
