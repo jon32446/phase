@@ -95,17 +95,15 @@ function focusChoice(id) {
   ($(id).querySelector('input:checked') ?? $(id).querySelector('input')).focus();
 }
 
-function renderCalendar() {
+function renderCalendar(today = localToday(), allRecords = [...records.values()],
+  insights = deriveInsights(allRecords, reviews, dismissals, today)) {
   $('month-heading').textContent = monthLabel(month);
   $('previous-month').disabled = month === '0001-01';
   $('next-month').disabled = month === '9999-12';
-  const today = localToday();
   const { offset, dates } = monthDays(month);
-  let windows = [];
-  if (showOvulationEstimates) {
-    const allRecords = [...records.values()];
-    windows = deriveOvulationWindows(allRecords, deriveInsights(allRecords, reviews, dismissals, today));
-  }
+  const { forecast } = insights;
+  const periodEstimate = forecast.status === 'available' ? forecast.bestDate : null;
+  const windows = showOvulationEstimates ? deriveOvulationWindows(allRecords, insights) : [];
   let hasMarks = false;
   let hasEstimates = false;
   let hasRetrospective = false;
@@ -118,6 +116,8 @@ function renderCalendar() {
   }
   for (const date of dates) {
     const record = records.get(date);
+    const estimatedStart = date === periodEstimate;
+    const periodLabel = record?.periodStart ? ', period start' : estimatedStart ? ', estimated period start' : '';
     const window = windows.find(({ start, ovulation }) => start <= date && date <= ovulation);
     const estimated = window?.kind !== 'manual' && window?.ovulation === date;
     const ovulationLabel = record?.ovulation ? ', ovulation you marked' :
@@ -133,7 +133,7 @@ function renderCalendar() {
     button.dataset.bleeding = record?.bleeding ?? 'unknown';
     const observation = BLEEDING_LABELS[record?.bleeding] ?? 'Not recorded';
     if (window) button.dataset.fertile = window.kind;
-    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${record?.periodStart ? ', period start' : ''}${record?.note ? ', has a note' : ''}${ovulationLabel}${window ? ', estimated fertile window' : ''}${date > today ? ', future date, view-only' : ''}`);
+    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${periodLabel}${record?.note ? ', has a note' : ''}${ovulationLabel}${window ? ', estimated fertile window' : ''}${date > today ? ', future date, view-only' : ''}`);
     if (date === today) button.setAttribute('aria-current', 'date');
     button.disabled = date > today || busy;
     if (selectionMode) button.setAttribute('aria-pressed', String(selectedDates.has(date)));
@@ -154,6 +154,7 @@ function renderCalendar() {
     }
     button.append(number, value);
     if (record?.periodStart) button.append(icon('start', 'day-start'));
+    else if (estimatedStart) button.append(icon('start-estimate', 'day-start'));
     if (record?.note) button.append(icon('note', 'day-note'));
     if (record?.ovulation || estimated) {
       button.append(icon(estimated ? 'ovulation-estimate' : 'ovulation', 'ovulation-marker day-ovulation'));
@@ -178,13 +179,14 @@ function renderCalendar() {
     fragment.append(button);
   }
   $('calendar').replaceChildren(fragment);
+  $('period-estimate-key').hidden = !dates.includes(periodEstimate);
   $('ovulation-key').hidden = !hasMarks;
   $('ovulation-estimate-key').hidden = !hasEstimates;
   $('ovulation-retrospective-key').hidden = !hasRetrospective;
   for (const id of ['fertile-window-key', 'fertility-warning', 'fertility-help']) $(id).hidden = !hasWindow;
 }
 
-function renderHistory() {
+function renderHistory(insights) {
   const fragment = document.createDocumentFragment();
   const starts = [...records.values()].filter((record) => record.periodStart)
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -208,7 +210,6 @@ function renderHistory() {
   }
   $('history').replaceChildren(fragment);
   $('empty-history').hidden = starts.length > 0;
-  const insights = deriveInsights([...records.values()], reviews, dismissals, localToday());
   const { history } = insights;
   renderForecast(insights.forecast);
   renderCheckins(insights.checkins);
@@ -370,8 +371,11 @@ function reviewButton(span, action) {
 }
 
 function renderRecords() {
-  renderCalendar();
-  renderHistory();
+  const today = localToday();
+  const allRecords = [...records.values()];
+  const insights = deriveInsights(allRecords, reviews, dismissals, today);
+  renderCalendar(today, allRecords, insights);
+  renderHistory(insights);
 }
 
 function applyState(state) {

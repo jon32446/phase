@@ -131,6 +131,18 @@ for (const path of ['/', '/phase/']) {
     await expect(page.locator('#estimate-text')).toHaveText('16 – 20 Nov 2026');
     await expect(page.locator('#estimate-best-date')).toHaveText('Best estimate: 18 Nov 2026');
     await expect(page.locator('#estimate-best-date time')).toHaveAttribute('datetime', '2026-11-18');
+    const bestDay = page.locator('#calendar [data-date="2026-11-18"]');
+    await expect(bestDay).toBeDisabled();
+    await expect(bestDay).toHaveAccessibleName(/estimated period start/);
+    await expect(bestDay.locator('use[href="#icon-start-estimate"]')).toHaveCount(1);
+    await expect(page.locator('#calendar use[href="#icon-start-estimate"]')).toHaveCount(1);
+    await expect(page.locator('#period-estimate-key')).toBeVisible();
+    await expect(page.locator('#fertility-warning')).toBeHidden();
+    await page.getByRole('button', { name: 'Previous month' }).click();
+    await expect(page.locator('#period-estimate-key')).toBeHidden();
+    await expect(page.locator('#calendar [data-date="2026-10-21"] use[href="#icon-start"]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(bestDay).toHaveAccessibleName(/estimated period start/);
     await expect(page.locator('#estimate-method')).toContainText('4 usable intervals among the latest six, including 4 provisional');
     await expect(page.locator('#estimate-limits')).toContainText("We haven't established how reliably this range predicts a period start");
     await expect(page.locator('#estimate-best-method')).toContainText('middle interval length');
@@ -143,6 +155,8 @@ for (const path of ['/', '/phase/']) {
     await expect(page.locator('#estimate-text')).toHaveText('16 – 20 Nov 2026');
     await expect(page.locator('#estimate-best-date')).toHaveText('Best estimate: 18 Nov 2026');
     await expect(page.locator('#estimate-note')).toContainText('window has passed');
+    await expect(bestDay).not.toHaveAccessibleName(/estimated period start/);
+    await expect(page.locator('#period-estimate-key')).toBeHidden();
     await page.reload();
     await expect(page.getByRole('status')).toHaveText('Local records ready.');
     await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'passed');
@@ -172,6 +186,7 @@ for (const path of ['/', '/phase/']) {
 test('a detected historical gap blocks forecasts; confirmation keeps its actual long length and is undoable', async ({ page }) => {
   await ready(page, LONG);
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'blocked');
+  await expect(page.locator('#period-estimate-key')).toBeHidden();
   await page.getByRole('button', { name: 'View history', exact: true }).click();
   await expect(page.locator('#checkins-heading')).toBeFocused();
   await expect(card(page)).toHaveAttribute('data-reason', 'long');
@@ -190,10 +205,16 @@ test('a detected historical gap blocks forecasts; confirmation keeps its actual 
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'available');
   await expect(page.locator('#estimate-text')).toHaveText('16 Nov – 10 Dec 2026');
   await expect(page.locator('#estimate-best-date')).toBeVisible();
+  await expect(page.locator('#period-estimate-key')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.evaluate(() => { document.documentElement.style.removeProperty('font-size'); });
   expect((await state(page)).records).toEqual(before.records);
   await page.getByRole('button', { name: 'Undo last edit' }).click();
   await expect(page.locator('#forecast')).toHaveAttribute('data-state', 'blocked');
   await expect(page.locator('#estimate-best-date')).toBeHidden();
+  await expect(page.locator('#period-estimate-key')).toBeHidden();
   expect(await state(page)).toEqual(before);
 });
 

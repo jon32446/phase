@@ -9,7 +9,7 @@ A free and open-source menstrual cycle diary. Record what you remember, correct 
 - Record bleeding and period starts on a monthly calendar, including past dates and batches of days.
 - Write private notes on individual days, with or without a bleeding observation.
 - Review your cycle history and clarify gaps without needing to log every day.
-- See a next-period date range with a best-estimate date when there is enough usable history.
+- See a next-period date range and a calendar flag for the best-estimate date when there is enough usable history.
 - Mark ovulation yourself, and opt in to [calendar estimates of ovulation and fertile days](docs/diary-guide.md#how-ovulation-estimates-work). The fertile-day highlight uses your marked dates when you add them.
 - Save and restore complete JSON backups, export observations as CSV, or delete your saved data.
 - Use it offline after setup, and install it on your home screen.

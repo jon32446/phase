@@ -21,7 +21,8 @@
       <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
       <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-      <symbol id="icon-start" viewBox="0 0 24 24"><path d="M6 21V4m0 0c4-5 8 5 13 0v10c-5 5-9-5-13 0"/></symbol>
+      <symbol id="icon-start" viewBox="0 0 24 24"><path d="M6 21V4"/><path d="M6 4c4-5 8 5 13 0v10c-5 5-9-5-13 0Z" fill="currentColor"/></symbol>
+      <symbol id="icon-start-estimate" viewBox="0 0 24 24"><path d="M6 21V4m0 0c4-5 8 5 13 0v10c-5 5-9-5-13 0"/></symbol>
       <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 7h8m-8 4h8"/></symbol>
       <symbol id="icon-ovulation" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="var(--surface)" stroke="none"/></symbol>
       <symbol id="icon-ovulation-estimate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-width="2.3"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
@@ -82,7 +83,10 @@
           </div>
           <div id="calendar" class="calendar" role="group" aria-labelledby="month-heading"></div>
           <div class="calendar-footer">
-            <span><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start"/></svg>Period start</span>
+            <div class="period-key">
+              <span><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start"/></svg>Period start</span>
+              <span id="period-estimate-key" hidden><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start-estimate"/></svg>Estimated period start</span>
+            </div>
             <button id="select-days" class="text-button" type="button" disabled>Select days</button>
           </div>
           <p id="fertility-warning" class="fertility-warning" hidden>Do not use these estimates for contraception.</p>

@@ -42,7 +42,7 @@ The usable-interval summary includes confirmed complete intervals and provisiona
 
 The Calendar can show a next-period range when at least three eligible intervals exist among the latest six recorded intervals. It takes the shortest and longest eligible lengths and adds two days of padding on each side. The earliest estimated date is at least one day after the latest start. The display includes the sample count and any provisional-history caveat. **About this estimate** explains the method in the app.
 
-Below the range, **Best estimate** gives you one date to plan around. Phase adds the median (middle length) of the same intervals to your latest start. If there are two middle lengths, it averages them and rounds to the nearest day, rounding half days up. Your period may start on another day.
+Below the range, **Best estimate** gives you one date to plan around. The calendar shows it with an outlined flag while the range is still current. A filled flag marks a period start you recorded. Phase adds the median (middle length) of the same intervals to your latest start. If there are two middle lengths, it averages them and rounds to the nearest day, rounding half days up. Your period may start on another day.
 
 Relevant unresolved history withholds both estimates, even when an affected interval is short. Known-missing completed intervals are excluded. Once the range has passed, Phase labels it as your last estimate and keeps both dates as originally calculated.
 
