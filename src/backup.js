@@ -3,7 +3,7 @@ import { validateRecord } from './records.js';
 import { overlaps, startDates, startsInSpan, validateReview } from './history.js';
 import { validateDismissal } from './predictions.js';
 
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 const FORMAT = 'phase-backup';
 const RECORD_FIELDS = ['date', 'bleeding', 'periodStart'];
 
@@ -28,14 +28,17 @@ function entries(values, names, validate, key, label) {
 }
 
 export function validateState(state, today = localToday()) {
-  return validateDiary(state, today, false);
+  return validateDiary(state, today, BACKUP_VERSION);
 }
 
-function validateDiary(state, today, legacy) {
+function validateDiary(state, today, version) {
   parseDate(today);
   fields(state, ['records', 'reviews', 'dismissals'], 'diary');
-  const records = entries(state.records, (value) => !legacy && Object.hasOwn(value ?? {}, 'note') ?
-    [...RECORD_FIELDS, 'note'] : RECORD_FIELDS, validateRecord, 'date', 'daily record');
+  const records = entries(state.records, (value) => [
+    ...RECORD_FIELDS,
+    ...(version >= 2 && Object.hasOwn(value ?? {}, 'note') ? ['note'] : []),
+    ...(version >= 3 && Object.hasOwn(value ?? {}, 'ovulation') ? ['ovulation'] : [])
+  ], validateRecord, 'date', 'daily record');
   const reviews = entries(state.reviews,
     ['id', 'start', 'end', 'answer', 'starts', 'needsReview', 'missingUnresolved'],
     validateReview, 'id', 'history review');
@@ -73,12 +76,12 @@ export function parseBackup(text, today = localToday()) {
   } catch {
     throw new TypeError('This file is not valid JSON. Choose a Phase JSON backup.');
   }
-  if (value?.format !== FORMAT || (value.version !== 1 && value.version !== BACKUP_VERSION)) {
+  if (value?.format !== FORMAT || ![1, 2, BACKUP_VERSION].includes(value.version)) {
     throw new TypeError('Unsupported backup format or version. Choose a supported Phase JSON backup.');
   }
   fields(value, ['format', 'version', 'records', 'reviews', 'dismissals'], 'backup');
   return validateDiary({ records: value.records, reviews: value.reviews, dismissals: value.dismissals },
-    today, value.version === 1);
+    today, value.version);
 }
 
 export function sameState(a, b) {

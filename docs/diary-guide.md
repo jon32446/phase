@@ -16,6 +16,10 @@ Open a day and choose **Add a note**. Write what you want to remember and choose
 
 A note icon marks the date in the calendar. Open that date to read or edit its note. To remove the note, erase its text and save. Clearing bleeding observations on one day or several days keeps saved notes. Notes do not affect cycle estimates.
 
+### Mark ovulation
+
+Open a day and choose **Mark ovulation on this day**, then save. You can mark ovulation without logging bleeding or a note. A solid circle identifies your mark. Open the day and uncheck the box to remove it. Clearing bleeding keeps your mark.
+
 ### Undo an edit
 
 The save confirmation offers **Undo**. If you dismiss the confirmation or change tabs, **Undo last edit** remains in the header.
@@ -46,9 +50,17 @@ A long interval does not automatically mean a period start is missing. Gap check
 
 The estimated range is an engineering heuristic, not a calibrated confidence interval. Timing can vary. Phase cannot diagnose health conditions. Do not rely on its estimates for contraception.
 
+### How ovulation estimates work
+
+In Settings, turn on **Show estimated ovulation and fertile days** to see outlined ovulation markers and a six-day highlight. For the current cycle, Phase counts back 14 calendar days from the best estimate for your next start. For a completed cycle with usable history, it counts back from your next recorded start.
+
+The **Estimated fertile window** covers the five days before ovulation and the ovulation day itself. If you mark ovulation, Phase uses each marked date in place of that cycle's estimate. The highlight can cross a period start or appear without period history. Overlapping highlights join together. Your marks do not change future forecasts.
+
+Ovulation timing can vary even in regular cycles. Days outside the estimated window can still be fertile. Do not use these estimates for contraception. See the [research behind the count-back rule and its limits](technical-reference.md#evidence-behind-ovulation-estimates).
+
 ## Back up or move your diary
 
-In Settings, **Save a backup** downloads `phase-backup.json`. It includes notes, observations, period starts, history-review answers, and check-in dismissals. Everything is read locally without uploading your diary.
+In Settings, **Save a backup** downloads `phase-backup.json`. It includes notes, observations, period starts, ovulation marks, history-review answers, and check-in dismissals. The estimate display preference stays in this browser. Everything is read locally without uploading your diary.
 
 Keep this unencrypted file somewhere secure. Browser storage can be lost, including when you clear site data. Installation and offline caching do not provide a backup.
 
@@ -66,7 +78,7 @@ To move between devices, browsers, or hosting addresses, save a backup in the ol
 
 ### Export a spreadsheet
 
-Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes recorded daily observations and period-start markers. It leaves out notes, days without a bleeding observation, history reviews, and check-in dismissals.
+Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes bleeding observations and period-start markers. It leaves out notes, ovulation marks, days without a bleeding observation, history reviews, and check-in dismissals.
 
 CSV is for working with observations in other tools. Use JSON for a complete backup that Phase can restore. Both formats are unencrypted.
 

@@ -23,6 +23,8 @@
       <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
       <symbol id="icon-start" viewBox="0 0 24 24"><path d="M6 21V4m0 0c4-5 8 5 13 0v10c-5 5-9-5-13 0"/></symbol>
       <symbol id="icon-note" viewBox="0 0 24 24"><path d="M5 3h14v12l-6 6H5zM13 21v-6h6M8 7h8m-8 4h8"/></symbol>
+      <symbol id="icon-ovulation" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="2" fill="var(--surface)" stroke="none"/></symbol>
+      <symbol id="icon-ovulation-estimate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-width="2.3"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
       <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
       <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
       <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12"/></symbol>
@@ -83,6 +85,7 @@
             <span><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start"/></svg>Period start</span>
             <button id="select-days" class="text-button" type="button" disabled>Select days</button>
           </div>
+          <p id="fertility-warning" class="fertility-warning" hidden>Do not use these estimates for contraception.</p>
           <details class="calendar-key">
             <summary>Calendar guide</summary>
             <p>Tap today or a past day to log or edit. Future days are view-only. Blank days have no entry. Choose 'No bleeding' when you want to record that observation.</p>
@@ -93,7 +96,12 @@
               <span><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Medium</span>
               <span><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Heavy</span>
               <span><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>Has a note</span>
+              <span id="ovulation-key" hidden><svg class="icon ovulation-marker" aria-hidden="true"><use href="#icon-ovulation"/></svg>Ovulation you marked</span>
+              <span id="ovulation-estimate-key" hidden><svg class="icon ovulation-marker" aria-hidden="true"><use href="#icon-ovulation-estimate"/></svg>Estimated ovulation</span>
+              <span id="ovulation-retrospective-key" hidden><svg class="icon ovulation-marker" aria-hidden="true"><use href="#icon-ovulation-estimate"/></svg>Retrospective ovulation estimate</span>
+              <span id="fertile-window-key" hidden><i class="fertile-swatch" aria-hidden="true"></i>Estimated fertile window</span>
             </div>
+            <p id="fertility-help" hidden>Ovulation timing can vary even in regular cycles. Days outside the estimated window can still be fertile. Estimates for completed cycles count back from a recorded period start.</p>
             <p>Select days to log several days together, even across months. This never adds period starts.</p>
           </details>
         </div>
@@ -169,12 +177,17 @@
       <div class="page-heading"><div><p class="eyebrow">IN YOUR HANDS</p><h1 id="settings-heading">Your data</h1><p class="page-intro">Keep a backup and manage what's saved.</p></div></div>
       <div class="settings-layout">
         <div>
+          <section class="panel" aria-labelledby="ovulation-settings-heading">
+            <h2 id="ovulation-settings-heading">Ovulation estimates</h2>
+            <label class="checkbox-label"><input id="show-ovulation-estimates" type="checkbox" aria-describedby="ovulation-settings-help" disabled><span>Show estimated ovulation and fertile days</span></label>
+            <p id="ovulation-settings-help" class="field-help">Ovulation timing can vary even in regular cycles. Days outside the estimated window can still be fertile. Do not use these estimates for contraception.</p>
+          </section>
           <section class="panel" aria-labelledby="backup-heading">
             <div class="card-eyebrow"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><h2 id="backup-heading">Keep a copy</h2></div>
             <p>Your diary lives in this browser. Browser storage can be lost, so keep a backup somewhere you trust.</p>
             <button id="export-json" class="primary" type="button" disabled>Save a backup</button>
             <p class="field-help">A complete JSON copy you can restore here. Keep this unencrypted file somewhere secure.</p>
-            <details><summary>Need a spreadsheet instead?</summary><p>CSV exports your logged days and period-start markers. History answers, dismissed check-ins, and unlogged days are left out. Use a JSON backup for a file you can restore here.</p><button id="export-csv" type="button" disabled>Export observations CSV</button></details>
+            <details><summary>Need a spreadsheet instead?</summary><p>CSV exports bleeding observations and period starts. Use a JSON backup to keep notes, ovulation marks, and the rest of your diary.</p><button id="export-csv" type="button" disabled>Export observations CSV</button></details>
           </section>
           <section class="panel" aria-labelledby="restore-heading">
             <h2 id="restore-heading">Bring back a backup</h2>
@@ -236,6 +249,7 @@
         <label><input type="radio" name="bleeding" value="heavy"><span class="flow-option"><span class="flow-symbol drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span><span>Heavy</span></span></label>
       </fieldset>
       <label class="checkbox-label period-toggle"><input id="period-start" type="checkbox" name="periodStart"><span><strong>Period started this day</strong><small>Mark the first day of your period.</small></span><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></label>
+      <label class="checkbox-label ovulation-toggle"><input id="ovulation" type="checkbox" name="ovulation"><strong>Mark ovulation on this day</strong><svg class="icon ovulation-marker" aria-hidden="true"><use href="#icon-ovulation"/></svg></label>
       <div class="note-editor">
         <button id="add-note" class="text-button" type="button" aria-controls="note-field"><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>Add a note</button>
         <div id="note-field" hidden>

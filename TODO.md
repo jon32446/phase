@@ -14,6 +14,8 @@ See the [README](README.md) for current capabilities and the [diary guide](docs/
 
 - [x] Explore better-calibrated period estimates when suitable evaluation data exists. Retain transparent baselines and explanations for withheld estimates.
 
+- [ ] If suitable research data becomes available, measure retrospective ovulation estimates separately from prospective forecasts. Compare simple offsets against an independent hormone-derived reference and report how many cycles were eligible. [Current evidence and limits](docs/technical-reference.md#evidence-behind-ovulation-estimates).
+
 - [ ] Add symptom patterns by relative cycle day only when there are enough observations to make the display useful.
 
 - [ ] Add keyboard range selection, shift-click, or touch gestures for faster calendar editing without replacing the discoverable selection mode.

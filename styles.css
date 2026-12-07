@@ -96,6 +96,15 @@ main { max-width: 1120px; margin: auto; padding: 2.75rem 2rem 8rem; }
 .day[data-bleeding="heavy"] { background: #f0c4ce; }
 .day[data-bleeding="none"] { background: #f2f1ed; }
 .day:disabled { color: #999099; opacity: .7; }
+.day[data-fertile]:disabled { color: #6e6671; opacity: 1; }
+.day[data-fertile][data-bleeding="unknown"] { background: #e1efe9; }
+.day[data-fertile]:not([data-bleeding="unknown"])::after {
+  content: ""; position: absolute; inset: 1px; border: 1px solid #4a8177; border-radius: inherit; pointer-events: none;
+}
+.ovulation-marker { color: #206b63; }
+.day-ovulation { position: absolute; bottom: 2px; left: 2px; width: 14px; height: 14px; }
+.fertile-swatch { width: 12px; height: 12px; border: 1px solid #4a8177; border-radius: 3px; background: #e1efe9; }
+.fertility-warning { margin: .25rem 0; color: var(--muted); font-size: .75rem; }
 .day-value { height: 15px; display: flex; align-items: center; justify-content: center; color: var(--flow); }
 .day-value .icon { width: 12px; height: 15px; stroke-width: 1.5; }
 .day-value .icon + .icon { margin-left: -2px; }
@@ -119,6 +128,7 @@ details > p { margin-bottom: .6rem; }
 .legend { display: flex; flex-wrap: wrap; gap: .6rem 1rem; font-size: .75rem; margin-block: .8rem; }
 .legend > span { display: flex; align-items: center; gap: .3rem; }
 .legend .icon { width: 17px; height: 17px; color: var(--flow); }
+.legend .ovulation-marker { color: #206b63; }
 .forecast-card { padding: 1.4rem; background: #f0e8ed; border-color: transparent; }
 .card-eyebrow { display: flex; align-items: center; gap: .5rem; color: var(--accent); margin-bottom: .9rem; }
 .card-eyebrow h2 { font-size: .85rem; letter-spacing: 0; }
@@ -248,6 +258,8 @@ input[type="checkbox"] { width: 21px; height: 21px; flex-shrink: 0; margin: 0; c
 .period-toggle { padding: 1rem; margin-top: 1.2rem; border: 1px solid var(--line); border-radius: 14px; }
 .period-toggle small { display: block; color: var(--muted); font-size: .7rem; font-weight: 400; }
 .period-toggle .icon { margin-left: auto; width: 19px; height: 19px; color: var(--accent); }
+.ovulation-toggle { padding-inline: 1rem; }
+.ovulation-toggle .icon { margin-left: auto; width: 19px; height: 19px; }
 .period-toggle:has(input:checked) { background: var(--accent-soft); border-color: #ad8ca2; }
 .note-editor { margin-top: .75rem; }
 .note-editor button { gap: .45rem; }
@@ -352,7 +364,7 @@ input[type="date"] { display: block; width: 100%; min-width: 0; min-height: 44px
   .page-intro { max-width: none; }
   .calendar-card { margin-inline: -12px; border-inline: 0; border-radius: 0; padding-inline: 6px; }
   .weekdays, .calendar { gap: 0; }
-  .calendar-toolbar, .calendar-footer, .calendar-key { margin-inline: 6px; }
+  .calendar-toolbar, .calendar-footer, .calendar-key, .fertility-warning { margin-inline: 6px; }
   .calendar-toolbar h2 { font-size: 1rem; }
   .month-controls { gap: 0; }
   .month-controls .text-button { margin: 0; }

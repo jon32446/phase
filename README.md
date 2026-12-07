@@ -10,6 +10,7 @@ A free and open-source menstrual cycle diary. Record what you remember, correct 
 - Write private notes on individual days, with or without a bleeding observation.
 - Review your cycle history and clarify gaps without needing to log every day.
 - See a next-period date range with a best-estimate date when there is enough usable history.
+- Mark ovulation yourself, and opt in to [calendar estimates of ovulation and fertile days](docs/diary-guide.md#how-ovulation-estimates-work). The fertile-day highlight uses your marked dates when you add them.
 - Save and restore complete JSON backups, export observations as CSV, or delete your saved data.
 - Use it offline after setup, and install it on your home screen.
 
@@ -60,7 +61,7 @@ If you already have diary entries, save a JSON backup before switching browsers 
 
 Your cycle records stay in your browser on your device. Phase does not send them to anyone. There are no accounts, analytics, advertising, tracking, cloud sync, or third-party runtime resources. You can edit, export, or delete your records at any time.
 
-**Browser storage can be lost.** Keep your own JSON backups through **Settings > Save a backup**. JSON backups include notes. The observations CSV leaves them out. Both files are unencrypted, so keep them somewhere secure. Installing Phase does not back up your diary or transfer it between devices.
+**Browser storage can be lost.** Keep your own JSON backups through **Settings > Save a backup**. JSON backups include notes and ovulation marks. The observations CSV leaves them out. Both files are unencrypted, so keep them somewhere secure. Installing Phase does not back up your diary or transfer it between devices.
 
 GitHub Pages hosts the app and receives ordinary website-request metadata. Other apps on the same GitHub Pages origin could technically read Phase's stored data. As the owner of that address, I promise that no other app I publish there will read or share your Phase records. A dedicated hosting origin remains future work. You can also host Phase yourself on a separate domain or subdomain.
 

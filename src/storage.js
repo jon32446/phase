@@ -8,8 +8,8 @@ import { deriveInsights, sameDismissal, validateDismissal } from './predictions.
 import { sameState, validateState } from './backup.js';
 
 export const DATABASE_NAME = 'phase-diary';
-// Older app versions would drop notes when rewriting daily records.
-export const SCHEMA_VERSION = 4;
+// Older app versions would drop ovulation marks when rewriting daily records.
+export const SCHEMA_VERSION = 5;
 
 function storageError(error) {
   if (error?.name === 'QuotaExceededError') {
@@ -126,6 +126,29 @@ class DiaryStorage {
 
   replaceDays(edits) {
     return this.commit({ edits });
+  }
+
+  readOvulationPreference() {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction('metadata', 'readonly');
+      const request = transaction.objectStore('metadata').get('showOvulationEstimates');
+      transaction.oncomplete = () => resolve(request.result?.value === true);
+      transaction.onabort = () => reject(storageError(transaction.error));
+    });
+  }
+
+  saveOvulationPreference(value) {
+    return new Promise((resolve, reject) => {
+      const transaction = this.db.transaction('metadata', 'readwrite');
+      const store = transaction.objectStore('metadata');
+      const token = store.get('resetToken');
+      token.onsuccess = () => {
+        if ((token.result?.value ?? null) !== this.resetToken) transaction.abort();
+        else store.put({ key: 'showOvulationEstimates', value });
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(storageError(transaction.error));
+    });
   }
 
   replaceState(state, expected) {

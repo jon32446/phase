@@ -29,7 +29,7 @@ test('JSON round-trip preserves all mutable health state, including stale review
   assert.ok(!sameState(state, reordered));
 });
 
-test('version 1 restores without notes; version 2 preserves standalone and observation notes', () => {
+test('older backups restore and version 3 preserves standalone and observation notes', () => {
   const state = sample();
   const legacy = { format: 'phase-backup', version: 1, ...state };
   assert.deepEqual(parseBackup(JSON.stringify(legacy), today), state);
@@ -37,11 +37,24 @@ test('version 1 restores without notes; version 2 preserves standalone and obser
   state.records.push({ date: today, bleeding: null, periodStart: false, note: 'Standalone note' });
   assert.throws(() => parseBackup(JSON.stringify(legacy), today), /fields/);
   const backup = createBackup(state, today);
-  assert.equal(backup.version, 2);
+  assert.equal(backup.version, 3);
+  assert.deepEqual(parseBackup(JSON.stringify({ ...backup, version: 2 }), today), state);
   assert.deepEqual(parseBackup(JSON.stringify(backup), today), state);
   const changed = structuredClone(state);
   changed.records[0].note = 'Edited note';
   assert.ok(!sameState(state, changed));
+});
+
+test('only version 3 accepts standalone ovulation marks and preserves them through JSON', () => {
+  const state = sample();
+  const marked = { date: today, bleeding: null, periodStart: false, ovulation: true };
+  state.records.push(marked);
+  const backup = createBackup(state, today);
+  assert.deepEqual(parseBackup(JSON.stringify(backup), today).records.at(-1), marked);
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, version: 2 }), today), /Invalid daily record fields/);
+  backup.records.at(-1).ovulation = 'yes';
+  assert.throws(() => parseBackup(JSON.stringify(backup), today), /Invalid ovulation marker/);
+  assert.equal(createCSV(state, today).includes(today), false);
 });
 
 test('CSV exports only recorded observations with explicit marker values, sorted by date', () => {
@@ -67,7 +80,7 @@ test('malformed, unsupported, duplicate, future, or inconsistent backups are rej
     [(backup) => { backup.records[0].bleeding = 'spotting'; }, /period start/],
     [(backup) => { backup.records[0].note = 42; }, /note/],
     [(backup) => { backup.records[0].note = ' \n '; }, /note/],
-    [(backup) => { backup.records[2].bleeding = null; }, /needs a bleeding observation or a note/],
+    [(backup) => { backup.records[2].bleeding = null; }, /needs a bleeding observation, a note, or an ovulation mark/],
     [(backup) => { backup.records[0].date = '2026-02-30'; }, /valid YYYY/],
     [(backup) => { backup.records.push(record('2026-11-09')); }, /future/],
     [(backup) => { backup.reviews[0].starts = []; }, /context/],

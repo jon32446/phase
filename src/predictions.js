@@ -7,6 +7,8 @@ import {
 export const PREDICTION_VERSION = 2;
 const MIN_HISTORY = 3;
 const HISTORY_LIMIT = 6;
+const OVULATION_OFFSET = 14;
+const FERTILE_LEAD = 5;
 
 const usable = (interval) => ['complete', 'provisional'].includes(interval.status);
 const sameStarts = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -71,6 +73,7 @@ export function deriveInsights(records, reviews, dismissals, today) {
     if (answers.some((review) => reviewNeedsAttention(review, base.starts))) {
       addCheck(interval, 'changed');
     }
+
     if (interval.status !== 'provisional') return interval;
     const comparison = baseline(base.intervals.filter((other) => other !== interval));
     if (!comparison) {
@@ -142,4 +145,26 @@ export function deriveInsights(records, reviews, dismissals, today) {
       provisionalCount: eligible.filter((interval) => interval.status === 'provisional').length
     }
   };
+}
+
+export function deriveOvulationWindows(records, { history, forecast }) {
+  const marked = records.filter((record) => record.ovulation).map((record) => record.date);
+  const windows = [];
+  const addWindow = (start, nextStart, kind) => {
+    if (marked.some((date) => date >= start && (kind === 'current' || date < nextStart))) return;
+    if (dayDifference(start, nextStart) < OVULATION_OFFSET + FERTILE_LEAD) return;
+    const ovulation = addDays(nextStart, -OVULATION_OFFSET);
+    windows.push({ start: addDays(ovulation, -FERTILE_LEAD), ovulation, kind });
+  };
+  for (const interval of history.intervals) {
+    if (usable(interval)) addWindow(interval.start, interval.end, 'retrospective');
+  }
+  if (forecast.status === 'available') {
+    addWindow(history.starts.at(-1), forecast.bestDate, 'current');
+  }
+  for (const ovulation of marked) {
+    const lead = Math.min(FERTILE_LEAD, dayDifference('0001-01-01', ovulation));
+    windows.push({ start: addDays(ovulation, -lead), ovulation, kind: 'manual' });
+  }
+  return windows;
 }

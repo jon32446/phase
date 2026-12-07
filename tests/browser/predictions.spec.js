@@ -41,6 +41,78 @@ async function history(page) {
   await page.getByRole('button', { name: 'History', exact: true }).click();
 }
 
+test('opt-in ovulation estimates distinguish past cycles and move the highlight to a manual mark', async ({ page }) => {
+  await ready(page);
+  const day = (date) => page.locator(`[data-date="${date}"]`);
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const calendar = page.getByRole('button', { name: 'Calendar', exact: true });
+  const toggle = page.getByLabel('Show estimated ovulation and fertile days');
+  await expect(page.locator('[data-fertile]')).toHaveCount(0);
+  await expect(page.locator('#fertility-warning')).toBeHidden();
+  await settings.click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await calendar.click();
+  await expect(page.locator('[data-fertile="current"]')).toHaveCount(4);
+  await expect(day('2026-11-04')).toHaveAccessibleName(/estimated ovulation, estimated fertile window/);
+  await expect(page.locator('#fertility-warning')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(day('2026-10-07')).toHaveAccessibleName(/retrospective ovulation estimate/);
+  await expect(page.locator('[data-fertile="retrospective"]')).toHaveCount(6);
+  await expect(page.locator('[data-fertile="current"]')).toHaveCount(2);
+  await page.clock.setSystemTime(new Date('2026-11-02T12:00:00Z'));
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local records ready.');
+  await expect(day('2026-11-04')).toBeDisabled();
+  await expect(day('2026-11-04')).toHaveAccessibleName(/estimated ovulation.*view-only/);
+  await day('2026-11-02').click();
+  await page.getByLabel('Mark ovulation on this day').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(day('2026-11-02')).toHaveAccessibleName(/ovulation you marked, estimated fertile window/);
+  await expect(page.locator('[data-fertile="manual"]')).toHaveCount(2);
+  await expect(page.locator('[data-fertile="current"]')).toHaveCount(0);
+  await expect(day('2026-11-04')).not.toHaveAccessibleName(/estimated ovulation/);
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(page.locator('[data-fertile="manual"]')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Next month' }).click();
+  await page.getByRole('button', { name: 'Undo this edit' }).click();
+  await expect(page.locator('[data-fertile="current"]')).toHaveCount(4);
+  await settings.click();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await calendar.click();
+  await expect(page.locator('[data-fertile]')).toHaveCount(0);
+});
+
+test('overlapping manual windows join without period history and hide together when opted out', async ({ page }) => {
+  await ready(page, []);
+  const dates = ['2026-11-06', '2026-11-08'];
+  const day = (date) => page.locator(`#calendar [data-date="${date}"]`);
+  for (const date of dates) {
+    await day(date).click();
+    await page.getByLabel('Mark ovulation on this day').check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(day(date)).toHaveAccessibleName(/ovulation you marked/);
+  }
+  await expect(page.locator('[data-fertile]')).toHaveCount(0);
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const calendar = page.getByRole('button', { name: 'Calendar', exact: true });
+  const toggle = page.getByLabel('Show estimated ovulation and fertile days');
+  await settings.click();
+  await toggle.check();
+  await calendar.click();
+  await expect(page.locator('[data-fertile="manual"]')).toHaveCount(8);
+  await expect(page.locator('#fertility-warning')).toBeVisible();
+  for (const date of dates) {
+    await expect(day(date).locator('use[href="#icon-ovulation"]')).toHaveCount(1);
+  }
+  await settings.click();
+  await toggle.uncheck();
+  await calendar.click();
+  await expect(page.locator('[data-fertile]')).toHaveCount(0);
+  await expect(day(dates[0])).toHaveAccessibleName(/ovulation you marked/);
+});
+
 async function answer(page, value) {
   await page.locator(`#review-answer input[value="${value}"]`).check();
   if (await page.locator('#review-replacement').isVisible()) await page.locator('#review-replace').check();

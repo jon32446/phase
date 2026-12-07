@@ -16,9 +16,9 @@ Older static caches are retained while other windows remain open and cleaned on 
 
 Diary records are held in IndexedDB. All application JavaScript, HTML, CSS, and other runtime assets are hosted with the app. There are no remote fonts, CDN imports, telemetry, or cloud sync. Development dependencies are not shipped as application dependencies.
 
-The notes release raises the IndexedDB version to 4 without rewriting older records. Older connections close on the version change, and older app versions cannot reopen the upgraded database. This prevents their older write paths from dropping notes.
+IndexedDB schema version 5 adds support for ovulation marks without rewriting older records. Older connections close on the version change, and older app versions cannot reopen the upgraded database. This prevents their older write paths from dropping marks or notes.
 
-The static shell has a restrictive Content Security Policy. The service worker caches only an explicit list of static application files, never diary records, imports, or exports. Static hosting still receives ordinary website-request metadata, and apps sharing an origin can access its storage. See the [privacy commitment and outstanding origin-isolation work](../README.md#your-data).
+The static shell has a restrictive Content Security Policy. The service worker caches only an explicit list of static application files, never diary records, imports, or exports. Static hosting still receives ordinary website-request metadata, and apps sharing an origin can access its storage. See the [privacy commitment and outstanding origin-isolation work](../README.md#privacy).
 
 Exports read a consistent snapshot from browser storage. Restores validate the whole backup before preview and commit atomically. Restore and deletion check whether the stored diary has changed since preview and require a fresh preview if it has.
 
@@ -26,15 +26,15 @@ Complete deletion clears saved user data and in-memory diary/editor state withou
 
 ## JSON backup format
 
-**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 2`, and three arrays. Restore also accepts version 1, whose daily records have no notes. The backup version is separate from the internal IndexedDB schema version.
+**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 3`, and three arrays. Restore also accepts versions 1 and 2. Version 1 has no notes, and neither older version has ovulation marks. The backup version is separate from the internal IndexedDB schema version.
 
 | Array | Fields |
 |---|---|
-| `records` | `date`, `bleeding` (`null` for a standalone note), Boolean `periodStart`, optional nonblank text `note` |
+| `records` | `date`, `bleeding` (`null` on a day with only a note or ovulation mark), Boolean `periodStart`, optional nonblank text `note`, optional Boolean `ovulation` (written only when `true`) |
 | `reviews` | `id`, inclusive `start`/`end` dates, `answer` (`complete`, `missing`, or `unsure`), recorded `starts`, Boolean `needsReview`, Boolean `missingUnresolved` |
 | `dismissals` | `id`, inclusive `start`/`end` dates, `anchor` (the latest start for open spans, otherwise `null`), recorded `starts` |
 
-Backups include stale review answers and unresolved missing-start warnings. They exclude derived forecasts, session Undo, and application schema metadata.
+Backups include stale review answers and unresolved missing-start warnings. They exclude derived estimates, the browser's estimate display preference, session Undo, and application schema metadata.
 
 Review IDs are `start/end`. Dismissal IDs are `span:start/end` or `open:anchor`. All review and dismissal start contexts must match the backup's actual starts within their fixed spans, even when a review needs attention. Reviews may share a boundary date.
 
@@ -50,7 +50,15 @@ date,bleeding,periodStart
 
 Rows appear in ascending date order, with one recorded day per row. Dates use `YYYY-MM-DD`. Bleeding is `none`, `spotting`, `light`, `medium`, or `heavy`, and period-start markers are `true` or `false`. For example, the synthetic row `2026-01-03,none,false` records an explicit observation of no bleeding.
 
-Dates without a bleeding observation are omitted, including days with only a note. CSV excludes note text, reviews, and dismissals and cannot be restored into Phase.
+Dates without a bleeding observation are omitted, including days with only a note or an ovulation mark. CSV excludes note text, ovulation marks, reviews, and dismissals and cannot be restored into Phase.
+
+## Evidence behind ovulation estimates
+
+**Why count back.** Timing after ovulation is less variable than timing before it, but neither is fixed. [ASRM](https://www.asrm.org/practice-guidance/practice-committee-documents/diagnosis-and-treatment-of-luteal-phase-deciency-a-committee-opinion/) describes a typical luteal phase of about 12 to 14 days. [Bull et al.](https://europepmc.org/article/pmc/6710244) reported a mean of 12.4 days in a large app-derived cohort. Phase uses 14 calendar days as a simple baseline, counting back from the next recorded period start for usable completed cycles or from the best next-period estimate for the current cycle. It withholds the count-back estimate when the window would extend before the cycle start or when there is no usable next-start date. The offset has not been calibrated for Phase.
+
+**Why six days.** [ASRM's fertility guidance](https://www.asrm.org/practice-guidance/practice-committee-documents/optimizing-natural-fertility-a-committee-opinion-2021/) describes a six-day fertile window ending on ovulation day, with the highest chances usually in the preceding two days. Phase highlights the five days before the estimated or manually marked ovulation day, plus that day. A manual mark replaces the count-back estimate for its cycle but does not change the window's length or confirm ovulation. Phase does not rank individual dates or assign probabilities. [Wilcox et al.](https://www.bmj.com/content/321/7271/1259) found wide variation in the timing of fertile days, even in people with regular cycles. Days outside Phase's highlight can still be fertile.
+
+**How accurate is it?** In a [study of 949 volunteers](https://doi.org/10.1080/03007995.2018.1475348) using urinary LH to estimate timing, the calendar apps tested were right about the exact day at most 21% of the time. That is not a measured accuracy for Phase. There is no reason to expect Phase's forward estimates to be much better: they use period dates alone, with no hormone or temperature data. Counting back from a recorded start removes next-period forecast error but cannot confirm ovulation. Do not use these estimates for contraception.
 
 ## Testing
 

@@ -47,6 +47,30 @@ async function applyBulk(page, action) {
   await expect(page.locator('#bulk-editor')).not.toBeVisible();
 }
 
+test('ovulation marks survive clearing bleeding and can be removed without leaving a blank record', async ({ page }) => {
+  await start(page);
+  const date = '2026-11-02';
+  await edit(page, date, 'medium');
+  await day(page, date).click();
+  const mark = page.getByLabel('Mark ovulation on this day');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await mark.check();
+  await save.click();
+  await expect(editor(page)).not.toBeVisible();
+  await selectDays(page, [date]);
+  await applyBulk(page, 'clear');
+  await expect(day(page, date)).toHaveAccessibleName(/Not recorded, ovulation you marked/);
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local records ready.');
+  await expect(day(page, date)).toHaveAccessibleName(/ovulation you marked/);
+  await day(page, date).click();
+  await expect(mark).toBeChecked();
+  await mark.uncheck();
+  await save.click();
+  await expect(editor(page)).not.toBeVisible();
+  expect(await storedRecords(page)).toEqual([]);
+});
+
 for (const path of ['/', '/phase/']) {
   test(`diary persists observations and marker corrections under ${path}`, async ({ page }) => {
     await start(page, path);

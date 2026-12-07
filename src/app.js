@@ -4,7 +4,7 @@ import { openStorage } from './storage.js';
 import {
   expandReviewSpan, overlaps, REVIEW_LABELS, reviewNeedsAttention, startDates
 } from './history.js';
-import { deriveInsights } from './predictions.js';
+import { deriveInsights, deriveOvulationWindows } from './predictions.js';
 import { createBackup, createCSV, parseBackup } from './backup.js';
 import { setupOffline } from './offline.js';
 
@@ -36,6 +36,7 @@ let records = new Map();
 let reviews = [];
 let dismissals = [];
 let storage;
+let showOvulationEstimates = false;
 let month = localToday().slice(0, 7);
 let selectedDate;
 let original;
@@ -100,6 +101,15 @@ function renderCalendar() {
   $('next-month').disabled = month === '9999-12';
   const today = localToday();
   const { offset, dates } = monthDays(month);
+  let windows = [];
+  if (showOvulationEstimates) {
+    const allRecords = [...records.values()];
+    windows = deriveOvulationWindows(allRecords, deriveInsights(allRecords, reviews, dismissals, today));
+  }
+  let hasMarks = false;
+  let hasEstimates = false;
+  let hasRetrospective = false;
+  let hasWindow = false;
   const fragment = document.createDocumentFragment();
   for (let index = 0; index < offset; index++) {
     const spacer = document.createElement('span');
@@ -108,13 +118,22 @@ function renderCalendar() {
   }
   for (const date of dates) {
     const record = records.get(date);
+    const window = windows.find(({ start, ovulation }) => start <= date && date <= ovulation);
+    const estimated = window?.kind !== 'manual' && window?.ovulation === date;
+    const ovulationLabel = record?.ovulation ? ', ovulation you marked' :
+      estimated ? window.kind === 'retrospective' ? ', retrospective ovulation estimate' : ', estimated ovulation' : '';
+    hasMarks ||= Boolean(record?.ovulation);
+    hasEstimates ||= estimated && window.kind === 'current';
+    hasRetrospective ||= estimated && window.kind === 'retrospective';
+    hasWindow ||= Boolean(window);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'day';
     button.dataset.date = date;
     button.dataset.bleeding = record?.bleeding ?? 'unknown';
     const observation = BLEEDING_LABELS[record?.bleeding] ?? 'Not recorded';
-    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${record?.periodStart ? ', period start' : ''}${record?.note ? ', has a note' : ''}${date > today ? ', future date, view-only' : ''}`);
+    if (window) button.dataset.fertile = window.kind;
+    button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${record?.periodStart ? ', period start' : ''}${record?.note ? ', has a note' : ''}${ovulationLabel}${window ? ', estimated fertile window' : ''}${date > today ? ', future date, view-only' : ''}`);
     if (date === today) button.setAttribute('aria-current', 'date');
     button.disabled = date > today || busy;
     if (selectionMode) button.setAttribute('aria-pressed', String(selectedDates.has(date)));
@@ -136,6 +155,9 @@ function renderCalendar() {
     button.append(number, value);
     if (record?.periodStart) button.append(icon('start', 'day-start'));
     if (record?.note) button.append(icon('note', 'day-note'));
+    if (record?.ovulation || estimated) {
+      button.append(icon(estimated ? 'ovulation-estimate' : 'ovulation', 'ovulation-marker day-ovulation'));
+    }
     if (selectionMode && selectedDates.has(date)) {
       const marker = document.createElement('span');
       marker.className = 'day-selection';
@@ -156,6 +178,10 @@ function renderCalendar() {
     fragment.append(button);
   }
   $('calendar').replaceChildren(fragment);
+  $('ovulation-key').hidden = !hasMarks;
+  $('ovulation-estimate-key').hidden = !hasEstimates;
+  $('ovulation-retrospective-key').hidden = !hasRetrospective;
+  for (const id of ['fertile-window-key', 'fertility-warning', 'fertility-help']) $(id).hidden = !hasWindow;
 }
 
 function renderHistory() {
@@ -440,12 +466,14 @@ async function openEditor(date, focusTarget) {
     applyState(state);
     editing = true;
     $('editor-heading').textContent = shortDate(date);
-    $('editor-current').textContent = latest?.bleeding != null ?
+    const current = latest?.bleeding != null ?
       `Recorded: ${BLEEDING_LABELS[latest.bleeding]}${latest.periodStart ? ', period start' : ''}.` :
-      latest?.note ? 'No bleeding observation recorded.' : 'Nothing logged yet. Start with what you remember.';
+      latest ? 'No bleeding observation recorded.' : 'Nothing logged yet. Start with what you remember.';
+    $('editor-current').textContent = current + (latest?.ovulation ? ' You marked ovulation.' : '');
     $('editor-help').textContent = 'Only this day changes.';
     setChoice('bleeding', latest?.bleeding ?? '');
     $('period-start').checked = latest?.periodStart ?? false;
+    $('ovulation').checked = latest?.ovulation ?? false;
     $('day-note').value = latest?.note ?? '';
     $('note-help').hidden = !latest?.note;
     showNoteField(Boolean(latest?.note));
@@ -653,17 +681,21 @@ function describeEdit(changes, reviewChanges) {
     const noteChange = previous?.note !== next?.note ?
       next?.note ? 'Note saved' : 'Note removed' : '';
     const note = noteChange ? ` ${noteChange}.` : '';
+    const ovulationChange = Boolean(next?.ovulation) !== Boolean(previous?.ovulation) ?
+      next?.ovulation ? 'Ovulation marked' : 'Ovulation mark removed' : '';
+    const ovulation = ovulationChange ? ` ${ovulationChange}.` : '';
     if ((previous?.bleeding ?? null) === (next?.bleeding ?? null) &&
-        Boolean(previous?.periodStart) === Boolean(next?.periodStart) && noteChange) {
-      return `${noteChange} for ${shortDate(date)}.`;
+        Boolean(previous?.periodStart) === Boolean(next?.periodStart) && (noteChange || ovulationChange)) {
+      return noteChange ? `${noteChange} for ${shortDate(date)}.${ovulation}` :
+        `${ovulationChange} for ${shortDate(date)}.`;
     }
-    if (!next) return `Cleared ${shortDate(date)}.${note}`;
-    if (next.bleeding === null) return `Cleared bleeding observation for ${shortDate(date)}.${note}`;
+    if (!next) return `Cleared ${shortDate(date)}.${note}${ovulation}`;
+    if (next.bleeding === null) return `Cleared bleeding observation for ${shortDate(date)}.${note}${ovulation}`;
     const flow = next.bleeding === 'none' ? 'no bleeding' :
       next.bleeding === 'spotting' ? 'spotting' : `${next.bleeding} flow`;
     const start = next.periodStart ? ' Period start recorded.' :
       previous?.periodStart ? ' Period start removed.' : '';
-    return `Recorded ${flow} for ${shortDate(date)}.${start}${note}`;
+    return `Recorded ${flow} for ${shortDate(date)}.${start}${note}${ovulation}`;
   }
   const dates = changes.map((change) => change.date).sort();
   return `${changes.every((change) => change.next?.bleeding == null) ? 'Cleared observations for' : 'Updated'} ${changes.length} days (${dateRange(dates[0], dates.at(-1))}).`;
@@ -733,20 +765,22 @@ $('day-form').addEventListener('submit', (event) => {
   const bleeding = choice('bleeding') || null;
   const note = editorNote();
   const periodStart = $('period-start').checked;
+  const ovulation = $('ovulation').checked;
   if (bleeding === null && periodStart) {
     showEditorError('Choose light, medium, or heavy flow to record a period start.');
     focusChoice('bleeding');
     return;
   }
-  if (bleeding === null && !note.trim()) {
-    if (original?.note) saveRecord(null);
+  if (bleeding === null && !note.trim() && !ovulation) {
+    if (original?.note || original?.ovulation) saveRecord(null);
     else {
-      showEditorError('Choose a bleeding observation or write a note to save this day.');
+      showEditorError('Choose a bleeding observation, write a note, or mark ovulation to save this day.');
       focusChoice('bleeding');
     }
     return;
   }
-  const record = { date: selectedDate, bleeding, periodStart, ...(note.trim() ? { note } : {}) };
+  const record = { date: selectedDate, bleeding, periodStart, ...(note.trim() ? { note } : {}),
+    ...(ovulation ? { ovulation } : {}) };
   if (record.periodStart && !supportsStart(bleeding)) {
     offerConflict({ ...record, periodStart: false },
       `A period start needs light, medium, or heavy flow. To save ${bleeding === 'none' ? 'no bleeding' : 'spotting'}, remove the period start or choose a different flow.`,
@@ -764,10 +798,15 @@ $('clear-day').addEventListener('click', () => {
     $('day-note').focus();
     return;
   }
+  if ($('ovulation').checked !== Boolean(original.ovulation)) {
+    showEditorError('Save your ovulation change before clearing the bleeding observation.');
+    $('ovulation').focus();
+    return;
+  }
   const next = withoutObservation(original);
   if (original.periodStart) {
     offerConflict(next,
-      'This removes the bleeding observation and period start. Any saved note stays.',
+      'This removes the bleeding observation and period start. Any saved note or ovulation mark stays.',
       'Remove observation and period start');
   } else saveRecord(next);
 });
@@ -779,7 +818,7 @@ $('keep-editing').addEventListener('click', () => {
   clearConflict();
   focusChoice('bleeding');
 });
-for (const id of ['bleeding', 'period-start']) {
+for (const id of ['bleeding', 'period-start', 'ovulation']) {
   $(id).addEventListener('change', () => {
     clearConflict();
     $('editor-error').hidden = true;
@@ -794,7 +833,7 @@ function recordSummary(record) {
 }
 
 function withoutObservation(record) {
-  return record?.note ? { ...record, bleeding: null, periodStart: false } : null;
+  return record?.note || record?.ovulation ? { ...record, bleeding: null, periodStart: false } : null;
 }
 
 function updateBulkCommit() {
@@ -1018,6 +1057,25 @@ function settingsError(error) {
   $('settings-error').hidden = false;
 }
 
+$('show-ovulation-estimates').addEventListener('change', async (event) => {
+  const control = event.currentTarget;
+  if (!storage || busy) return;
+  const value = control.checked;
+  setBusy(true);
+  $('settings-error').hidden = true;
+  try {
+    await storage.saveOvulationPreference(value);
+    showOvulationEstimates = value;
+    renderCalendar();
+  } catch (error) {
+    control.checked = showOvulationEstimates;
+    settingsError(error);
+  } finally {
+    setBusy(false);
+    control.focus();
+  }
+});
+
 function download(text, type, filename) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
@@ -1061,9 +1119,11 @@ function stateCounts(state) {
   const starts = startDates(state.records).length;
   const observations = state.records.filter((record) => record.bleeding !== null).length;
   const notes = state.records.filter((record) => record.note).length;
+  const ovulation = state.records.filter((record) => record.ovulation).length;
   return `${observations} daily ${observations === 1 ? 'observation' : 'observations'} ` +
     `(${starts} period ${starts === 1 ? 'start' : 'starts'}), ` +
     `${notes} ${notes === 1 ? 'note' : 'notes'}, ` +
+    (ovulation ? `${ovulation} ovulation ${ovulation === 1 ? 'mark' : 'marks'}, ` : '') +
     `${state.reviews.length} history ${state.reviews.length === 1 ? 'review' : 'reviews'}, ` +
     `${state.dismissals.length} check-in ${state.dismissals.length === 1 ? 'dismissal' : 'dismissals'}.`;
 }
@@ -1083,8 +1143,8 @@ async function previewData(deleting) {
     pendingData = { state, expected, deleting };
     $('data-heading').textContent = deleting ? 'Delete all Phase data?' : 'Replace diary with this backup?';
     $('data-help').textContent = deleting ?
-      'This permanently deletes your saved diary from this browser, including notes, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Downloaded files and other devices are unaffected.' :
-      'This replaces your whole diary with the backup, including notes, observations, period starts, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Nothing changes until you confirm.';
+      'This permanently deletes your saved diary and estimate preference from this browser. It clears Undo and cannot be undone. Downloaded files and other devices are unaffected.' :
+      'This replaces your whole diary with the backup, including notes, observations, period starts, ovulation marks, history answers, and dismissed check-ins. It clears Undo and cannot be undone. Nothing changes until you confirm.';
     $('data-help').textContent += resetChannel ?
       ' Other open Phase tabs will reload and discard unsaved drafts.' :
       ' Close other Phase tabs to clear any diary data still shown there. Their old edits can no longer be restored.';
@@ -1153,6 +1213,10 @@ $('data-form').addEventListener('submit', async (event) => {
     const { state, expected, deleting } = pendingData;
     const result = deleting ? await storage.deleteAll(expected) : await storage.replaceState(state, expected);
     clearDiaryMemory();
+    if (deleting) {
+      showOvulationEstimates = false;
+      $('show-ovulation-estimates').checked = false;
+    }
     applyState(result);
     // Drop the preview's recovery copy before announcing successful deletion or restore.
     pendingData = { deleting };
@@ -1174,7 +1238,10 @@ updateSelectionControls();
 announce('Loading your diary...', true);
 try {
   storage = await openStorage();
-  applyState(await storage.readState());
+  const [state, preference] = await Promise.all([storage.readState(), storage.readOvulationPreference()]);
+  showOvulationEstimates = preference;
+  $('show-ovulation-estimates').checked = preference;
+  applyState(state);
   setBusy(false);
   announce('Local records ready.', true);
 } catch (error) {

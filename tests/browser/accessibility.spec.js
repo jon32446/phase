@@ -58,6 +58,8 @@ test('keyboard journeys preserve focus through logging, reviews, exports, restor
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Mark ovulation on this day')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Add a note' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#save-day')).toBeFocused();

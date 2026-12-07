@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays } from '../src/dates.js';
-import { deriveInsights, validateDismissal } from '../src/predictions.js';
+import { deriveInsights, deriveOvulationWindows, validateDismissal } from '../src/predictions.js';
 
 function history(lengths, first = '2026-01-01') {
   const dates = [first];
@@ -36,6 +36,40 @@ test('forecasts require three intervals and use shortest/longest lengths with tw
     sampleCount: 3, provisionalCount: 3
   });
   assert.equal(result.history.summary.count, 3);
+});
+
+test('ovulation windows count back from the actual or forecast start and end on the estimated day', () => {
+  const records = history([28, 28, 31]);
+  const result = insights(records, [], 4);
+  assert.deepEqual(deriveOvulationWindows(records, result), [
+    { start: '2026-01-10', ovulation: '2026-01-15', kind: 'retrospective' },
+    { start: '2026-02-07', ovulation: '2026-02-12', kind: 'retrospective' },
+    { start: '2026-03-10', ovulation: '2026-03-15', kind: 'retrospective' },
+    { start: '2026-04-07', ovulation: '2026-04-12', kind: 'current' }
+  ]);
+});
+
+test('ovulation windows respect missing or unresolved history, manual marks, and cycle boundaries', () => {
+  const records = history([18, 28, 28, 28, 28, 28]);
+  const reviews = [review(records, 1, 2, 'missing'), review(records, 4, 5, 'unsure')];
+  const ownMarks = [records[3].date, records.at(-1).date].map((date) => ({ date, ovulation: true }));
+  assert.deepEqual(deriveOvulationWindows([...records, ...ownMarks], insights(records, reviews)), [
+    { start: addDays(records[3].date, -19), ovulation: addDays(records[3].date, -14), kind: 'retrospective' },
+    { start: addDays(records[6].date, -19), ovulation: addDays(records[6].date, -14), kind: 'retrospective' },
+    ...ownMarks.map(({ date }) => ({ start: addDays(date, -5), ovulation: date, kind: 'manual' }))
+  ]);
+  const allowed = insights(records);
+  assert.equal(allowed.forecast.status, 'available');
+  assert.equal(deriveOvulationWindows([...records, ...ownMarks], allowed).some(({ kind }) => kind === 'current'), false);
+  assert.equal(deriveOvulationWindows(records, insights(records, [], 31)).some(({ kind }) => kind === 'current'), false);
+});
+
+test('manual ovulation windows need no period history and stop at the supported calendar boundary', () => {
+  const marks = [{ date: '0001-01-03', ovulation: true }, { date: '2026-11-03', ovulation: true }];
+  assert.deepEqual(deriveOvulationWindows(marks, deriveInsights(marks, [], [], '2026-11-08')), [
+    { start: '0001-01-01', ovulation: '0001-01-03', kind: 'manual' },
+    { start: '2026-10-29', ovulation: '2026-11-03', kind: 'manual' }
+  ]);
 });
 
 test('best estimate rounds the median of the same eligible intervals as the range', () => {
