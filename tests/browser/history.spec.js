@@ -25,9 +25,7 @@ async function ready(page, path = '/', dates = ['2026-11-01', '2026-11-05']) {
     const { openStorage } = await import(new URL('src/storage.js', location.href));
     const storage = await openStorage();
     try {
-      await storage.replaceDays(dates.map((date) => ({
-        date, next: { date, bleeding: 'medium', periodStart: true }, expected: null
-      })));
+      for (const date of dates) await storage.replaceDay(date, { date, bleeding: 'medium', periodStart: true }, null);
     } finally {
       storage.db.close();
     }
@@ -334,7 +332,7 @@ test('version-one storage migrates without losing observations or period starts'
     const version = storage.db.version;
     storage.db.close();
     return version;
-  })).toBe(5);
+  })).toBe(6);
 });
 
 test('review dialog supports keyboard focus, touch-sized layout, and no-change saves preserve Undo', async ({ page }) => {

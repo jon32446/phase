@@ -6,7 +6,7 @@ A free and open-source menstrual cycle diary. Record what you remember, correct 
 
 ## What it does
 
-- Record bleeding and period starts on a monthly calendar, including past dates and batches of days.
+- Record spotting, bleeding, and period starts one day at a time on a monthly calendar, including past dates.
 - Write private notes on individual days, with or without a bleeding observation.
 - Review your cycle history and clarify gaps without needing to log every day.
 - See a next-period date range and a calendar flag for the best-estimate date when there is enough usable history.

@@ -16,13 +16,24 @@ Older static caches are retained while other windows remain open and cleaned on 
 
 Diary records are held in IndexedDB. All application JavaScript, HTML, CSS, and other runtime assets are hosted with the app. There are no remote fonts, CDN imports, telemetry, or cloud sync. Development dependencies are not shipped as application dependencies.
 
-IndexedDB schema version 5 adds support for ovulation marks without rewriting older records. Older connections close on the version change, and older app versions cannot reopen the upgraded database. This prevents their older write paths from dropping marks or notes.
-
 The static shell has a restrictive Content Security Policy. The service worker caches only an explicit list of static application files, never diary records, imports, or exports. Static hosting still receives ordinary website-request metadata, and apps sharing an origin can access its storage. See the [privacy commitment and outstanding origin-isolation work](../README.md#privacy).
 
 Exports read a consistent snapshot from browser storage. Restores validate the whole backup before preview and commit atomically. Restore and deletion check whether the stored diary has changed since preview and require a fresh preview if it has.
 
 Complete deletion clears saved user data and in-memory diary/editor state without retaining an application recovery copy. Only application schema metadata and a new opaque reset token remain. Restore and deletion notify other open tabs to reload. A transactional reset-token check prevents old edits or Undo from restoring removed records even without cross-tab notifications.
+
+## IndexedDB schema history
+
+When the database version changes, older connections close. Older app versions cannot reopen the upgraded database, so reload any older windows before editing again.
+
+| Version | Change |
+|---|---|
+| 1 | Created the `days` and `metadata` stores for daily bleeding records, period starts, and the schema version. |
+| 2 | Added the `reviews` store for saved answers about period-start history. |
+| 3 | Added the `dismissals` store for dismissed history check-ins. |
+| 4 | Added optional daily notes, including notes on days without a bleeding observation. Existing rows did not need rewriting. The version bump prevented older app versions from dropping notes when saving a day. |
+| 5 | Added optional ovulation marks and stored the estimate display preference in `metadata`. Existing rows did not need rewriting. The version bump prevented older app versions from dropping ovulation marks when saving a day. |
+| 6 | Removed the retired `none` bleeding value in one upgrade transaction. Rows with a note or ovulation mark keep those values and get `bleeding: null`. Rows that only recorded `none` are deleted. |
 
 ## JSON backup format
 
@@ -38,7 +49,7 @@ Backups include stale review answers and unresolved missing-start warnings. They
 
 Review IDs are `start/end`. Dismissal IDs are `span:start/end` or `open:anchor`. All review and dismissal start contexts must match the backup's actual starts within their fixed spans, even when a review needs attention. Reviews may share a boundary date.
 
-Restore rejects unsupported formats or versions, unknown or missing fields, invalid values or dates, duplicate dates or IDs, future observations or reviewed dates, overlapping reviews, and inconsistent recorded-start contexts. It does not silently repair or skip invalid data.
+Restore rejects unsupported formats or versions, unknown or missing fields, invalid values or dates, duplicate dates or IDs, future observations or reviewed dates, overlapping reviews, and inconsistent recorded-start contexts. After validation, restore removes the retired `none` value from supported backups using the same rules as the [version 6 database upgrade](#indexeddb-schema-history). The preview counts reflect the migrated data.
 
 ## CSV export format
 
@@ -48,7 +59,7 @@ Restore rejects unsupported formats or versions, unknown or missing fields, inva
 date,bleeding,periodStart
 ```
 
-Rows appear in ascending date order, with one recorded day per row. Dates use `YYYY-MM-DD`. Bleeding is `none`, `spotting`, `light`, `medium`, or `heavy`, and period-start markers are `true` or `false`. For example, the synthetic row `2026-01-03,none,false` records an explicit observation of no bleeding.
+Rows appear in ascending date order, with one recorded day per row. Dates use `YYYY-MM-DD`. Bleeding is `spotting`, `light`, `medium`, or `heavy`, and period-start markers are `true` or `false`. For example, the synthetic row `2026-01-03,spotting,false` records spotting without a period start.
 
 Dates without a bleeding observation are omitted, including days with only a note or an ovulation mark. CSV excludes note text, ovulation marks, reviews, and dismissals and cannot be restored into Phase.
 

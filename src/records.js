@@ -1,7 +1,7 @@
 import { parseDate } from './dates.js';
 
 export const BLEEDING_LABELS = Object.freeze({
-  none: 'None', spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy'
+  spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy'
 });
 
 export function supportsStart(bleeding) {
@@ -9,11 +9,25 @@ export function supportsStart(bleeding) {
 }
 
 export function validateRecord(record) {
+  return validate(record, false);
+}
+
+export function validateLegacyRecord(record) {
+  return validate(record, true);
+}
+
+export function removeLegacyBleeding(record) {
+  if (record.bleeding !== 'none') return record;
+  return record.note || record.ovulation ? { ...record, bleeding: null } : null;
+}
+
+function validate(record, legacy) {
   if (!record || typeof record !== 'object') throw new TypeError('Invalid daily record.');
   parseDate(record.date);
   const { date, bleeding, periodStart, note } = record;
   const ovulation = record.ovulation ?? false;
-  if ((bleeding !== null && !Object.hasOwn(BLEEDING_LABELS, bleeding)) ||
+  if ((bleeding !== null && !(typeof bleeding === 'string' &&
+      (Object.hasOwn(BLEEDING_LABELS, bleeding) || (legacy && bleeding === 'none')))) ||
       typeof record.periodStart !== 'boolean') {
     throw new TypeError('Choose a bleeding observation and a valid period-start marker.');
   }

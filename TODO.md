@@ -18,8 +18,6 @@ See the [README](README.md) for current capabilities and the [diary guide](docs/
 
 - [ ] Add symptom patterns by relative cycle day only when there are enough observations to make the display useful.
 
-- [ ] Add keyboard range selection, shift-click, or touch gestures for faster calendar editing without replacing the discoverable selection mode.
-
 - [ ] Explore a year overview and faster navigation to distant historical dates.
 
 - [ ] Add user-configurable calendar preferences, such as the first day of the week and display date format.

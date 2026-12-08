@@ -14,7 +14,7 @@ function updateScrollPadding() {
   const navigation = document.querySelector('nav');
   const navigationHeight = getComputedStyle(navigation).position === 'fixed' ? navigation.getBoundingClientRect().height : 0;
   document.documentElement.style.setProperty('--navigation-height', `${Math.ceil(navigationHeight)}px`);
-  const overlays = document.querySelectorAll('nav, .feedback, #selection-bar');
+  const overlays = document.querySelectorAll('nav, .feedback');
   const bottom = Math.max(0, ...[...overlays].map((element) => {
     const box = element.getBoundingClientRect();
     return box.height && getComputedStyle(element).position === 'fixed' ? innerHeight - box.top : 0;
@@ -22,7 +22,7 @@ function updateScrollPadding() {
   document.documentElement.style.setProperty('--bottom-overlay', `${Math.ceil(bottom)}px`);
 }
 const overlayObserver = new ResizeObserver(updateScrollPadding);
-for (const element of document.querySelectorAll('nav, .feedback, #selection-bar')) overlayObserver.observe(element);
+for (const element of document.querySelectorAll('nav, .feedback')) overlayObserver.observe(element);
 window.addEventListener('resize', updateScrollPadding);
 
 const diaryDates = new Intl.DateTimeFormat(undefined, {
@@ -46,15 +46,11 @@ let busy = false;
 let pendingConflict;
 let undo;
 let editorRequest = 0;
-let selectionMode = false;
-const selectedDates = new Set();
-let pendingBulk;
-let bulkReturnAction;
 let pendingReview;
 let reviewReturnSpan;
 let reviewReturnSection;
 let pendingData;
-const refreshUpdate = setupOffline(() => !busy && !editing && !selectionMode &&
+const refreshUpdate = setupOffline(() => !busy && !editing &&
   !document.querySelector('dialog[open]'), setBusy);
 new MutationObserver(refreshUpdate).observe(document.body, {
   subtree: true, attributes: true, attributeFilter: ['open']
@@ -136,15 +132,13 @@ function renderCalendar(today = localToday(), allRecords = [...records.values()]
     button.setAttribute('aria-label', `${dateLabel(date)}: ${observation}${periodLabel}${record?.note ? ', has a note' : ''}${ovulationLabel}${window ? ', estimated fertile window' : ''}${date > today ? ', future date, view-only' : ''}`);
     if (date === today) button.setAttribute('aria-current', 'date');
     button.disabled = date > today || busy;
-    if (selectionMode) button.setAttribute('aria-pressed', String(selectedDates.has(date)));
     const number = document.createElement('span');
     number.className = 'day-number';
     number.textContent = String(Number(date.slice(-2)));
     const value = document.createElement('span');
     value.className = 'day-value';
     value.setAttribute('aria-hidden', 'true');
-    if (record?.bleeding === 'none') value.append(icon('none'));
-    else if (record?.bleeding === 'spotting') {
+    if (record?.bleeding === 'spotting') {
       const spots = document.createElement('span');
       spots.className = 'spotting-mark';
       value.append(spots);
@@ -159,23 +153,7 @@ function renderCalendar(today = localToday(), allRecords = [...records.values()]
     if (record?.ovulation || estimated) {
       button.append(icon(estimated ? 'ovulation-estimate' : 'ovulation', 'ovulation-marker day-ovulation'));
     }
-    if (selectionMode && selectedDates.has(date)) {
-      const marker = document.createElement('span');
-      marker.className = 'day-selection';
-      marker.append(icon('check'));
-      marker.setAttribute('aria-hidden', 'true');
-      button.append(marker);
-    }
-    button.addEventListener('click', () => {
-      if (busy) return;
-      if (selectionMode) {
-        if (selectedDates.has(date)) selectedDates.delete(date);
-        else selectedDates.add(date);
-        renderCalendar();
-        updateSelectionControls();
-        [...$('calendar').querySelectorAll('button')].find((day) => day.dataset.date === date).focus();
-      } else openEditor(date, { page: 'calendar', date });
-    });
+    button.addEventListener('click', () => openEditor(date, { page: 'calendar', date }));
     fragment.append(button);
   }
   $('calendar').replaceChildren(fragment);
@@ -385,40 +363,6 @@ function applyState(state) {
   renderRecords();
 }
 
-function updateSelectionControls() {
-  refreshUpdate();
-  $('select-days').hidden = selectionMode;
-  $('select-days').disabled = !storage || busy;
-  $('selection-bar').hidden = !selectionMode;
-  const count = selectedDates.size;
-  $('selection-count').textContent = `${count} ${count === 1 ? 'day' : 'days'} selected`;
-  $('log-today').hidden = selectionMode;
-  for (const button of document.querySelectorAll('[data-bulk-action]')) {
-    button.disabled = busy || count === 0;
-  }
-  $('cancel-selection').disabled = busy;
-  $('refresh-records').disabled = busy;
-  updateScrollPadding();
-}
-
-function clearSelectionError() {
-  $('selection-error').hidden = true;
-}
-
-function showSelectionError(error) {
-  $('selection-error-message').textContent = error.message;
-  $('refresh-records').hidden = error.code !== 'STALE_RECORD';
-  $('selection-error').hidden = false;
-}
-
-function cancelSelection() {
-  selectionMode = false;
-  selectedDates.clear();
-  clearSelectionError();
-  updateSelectionControls();
-  renderCalendar();
-}
-
 function showEditorError(message) {
   $('editor-error').textContent = message;
   $('editor-error').hidden = false;
@@ -432,7 +376,7 @@ function clearConflict() {
 function setBusy(value) {
   busy = value;
   refreshUpdate();
-  for (const id of ['day-form', 'bulk-form', 'review-form', 'data-form']) {
+  for (const id of ['day-form', 'review-form', 'data-form']) {
     for (const control of $(id).elements) control.disabled = value;
     $(id).setAttribute('aria-busy', String(value));
   }
@@ -451,8 +395,6 @@ function setBusy(value) {
   }
   for (const button of $('history-page').querySelectorAll('button')) button.disabled = value || !storage;
   for (const control of $('settings-page').querySelectorAll('button, input')) control.disabled = value || !storage;
-  updateSelectionControls();
-  updateBulkCommit();
   updateReviewControls();
   updateDataControls();
 }
@@ -472,7 +414,7 @@ async function openEditor(date, focusTarget) {
     $('editor-heading').textContent = shortDate(date);
     const current = latest?.bleeding != null ?
       `Recorded: ${BLEEDING_LABELS[latest.bleeding]}${latest.periodStart ? ', period start' : ''}.` :
-      latest ? 'No bleeding observation recorded.' : 'Nothing logged yet. Start with what you remember.';
+      latest ? 'Bleeding has not been logged.' : 'Nothing logged yet. Start with what you remember.';
     $('editor-current').textContent = current + (latest?.ovulation ? ' You marked ovulation.' : '');
     $('editor-help').textContent = 'Only this day changes.';
     setChoice('bleeding', latest?.bleeding ?? '');
@@ -508,7 +450,7 @@ $('day-editor').addEventListener('close', () => {
 });
 
 for (const [dialog, form] of [
-  ['day-editor', 'day-form'], ['bulk-editor', 'bulk-form'],
+  ['day-editor', 'day-form'],
   ['review-editor', 'review-form'], ['data-editor', 'data-form']
 ]) {
   $(dialog).addEventListener('cancel', (event) => {
@@ -680,29 +622,24 @@ function describeEdit(changes, reviewChanges) {
     const end = spans.map((span) => span.end).sort().at(-1);
     return `History answer ${reviewChanges.every((change) => !change.next) ? 'removed' : 'updated'} for ${dateRange(start, end)}.`;
   }
-  if (changes.length === 1) {
-    const { date, previous, next } = changes[0];
-    const noteChange = previous?.note !== next?.note ?
-      next?.note ? 'Note saved' : 'Note removed' : '';
-    const note = noteChange ? ` ${noteChange}.` : '';
-    const ovulationChange = Boolean(next?.ovulation) !== Boolean(previous?.ovulation) ?
-      next?.ovulation ? 'Ovulation marked' : 'Ovulation mark removed' : '';
-    const ovulation = ovulationChange ? ` ${ovulationChange}.` : '';
-    if ((previous?.bleeding ?? null) === (next?.bleeding ?? null) &&
-        Boolean(previous?.periodStart) === Boolean(next?.periodStart) && (noteChange || ovulationChange)) {
-      return noteChange ? `${noteChange} for ${shortDate(date)}.${ovulation}` :
-        `${ovulationChange} for ${shortDate(date)}.`;
-    }
-    if (!next) return `Cleared ${shortDate(date)}.${note}${ovulation}`;
-    if (next.bleeding === null) return `Cleared bleeding observation for ${shortDate(date)}.${note}${ovulation}`;
-    const flow = next.bleeding === 'none' ? 'no bleeding' :
-      next.bleeding === 'spotting' ? 'spotting' : `${next.bleeding} flow`;
-    const start = next.periodStart ? ' Period start recorded.' :
-      previous?.periodStart ? ' Period start removed.' : '';
-    return `Recorded ${flow} for ${shortDate(date)}.${start}${note}${ovulation}`;
+  const { date, previous, next } = changes[0];
+  const noteChange = previous?.note !== next?.note ?
+    next?.note ? 'Note saved' : 'Note removed' : '';
+  const note = noteChange ? ` ${noteChange}.` : '';
+  const ovulationChange = Boolean(next?.ovulation) !== Boolean(previous?.ovulation) ?
+    next?.ovulation ? 'Ovulation marked' : 'Ovulation mark removed' : '';
+  const ovulation = ovulationChange ? ` ${ovulationChange}.` : '';
+  if ((previous?.bleeding ?? null) === (next?.bleeding ?? null) &&
+      Boolean(previous?.periodStart) === Boolean(next?.periodStart) && (noteChange || ovulationChange)) {
+    return noteChange ? `${noteChange} for ${shortDate(date)}.${ovulation}` :
+      `${ovulationChange} for ${shortDate(date)}.`;
   }
-  const dates = changes.map((change) => change.date).sort();
-  return `${changes.every((change) => change.next?.bleeding == null) ? 'Cleared observations for' : 'Updated'} ${changes.length} days (${dateRange(dates[0], dates.at(-1))}).`;
+  if (!next) return `Cleared ${shortDate(date)}.${note}${ovulation}`;
+  if (next.bleeding === null) return `Cleared bleeding observation for ${shortDate(date)}.${note}${ovulation}`;
+  const flow = next.bleeding === 'spotting' ? 'spotting' : `${next.bleeding} flow`;
+  const start = next.periodStart ? ' Period start recorded.' :
+    previous?.periodStart ? ' Period start removed.' : '';
+  return `Recorded ${flow} for ${shortDate(date)}.${start}${note}${ovulation}`;
 }
 
 function offerUndo(result) {
@@ -787,7 +724,7 @@ $('day-form').addEventListener('submit', (event) => {
     ...(ovulation ? { ovulation } : {}) };
   if (record.periodStart && !supportsStart(bleeding)) {
     offerConflict({ ...record, periodStart: false },
-      `A period start needs light, medium, or heavy flow. To save ${bleeding === 'none' ? 'no bleeding' : 'spotting'}, remove the period start or choose a different flow.`,
+      'A period start needs light, medium, or heavy flow. To save spotting, remove the period start or choose a different flow.',
       'Remove period start and save');
     return;
   }
@@ -830,162 +767,8 @@ for (const id of ['bleeding', 'period-start', 'ovulation']) {
 }
 $('cancel-editor').addEventListener('click', closeEditor);
 
-function recordSummary(record) {
-  return record?.bleeding != null ?
-    `${BLEEDING_LABELS[record.bleeding]}${record.periodStart ? ', period start' : ', no period-start marker'}` :
-    `Not recorded (unknown)${record?.note ? ', note kept' : ''}`;
-}
-
 function withoutObservation(record) {
   return record?.note || record?.ovulation ? { ...record, bleeding: null, periodStart: false } : null;
-}
-
-function updateBulkCommit() {
-  const missingApproval = [...$('bulk-preview').querySelectorAll('input')]
-    .some((checkbox) => !checkbox.checked);
-  $('save-bulk').disabled = busy || !pendingBulk || missingApproval;
-}
-
-async function applyBulkAction(action) {
-  if (!storage || busy || editing || !selectionMode || selectedDates.size === 0) return;
-  clearSelectionError();
-  const changes = [...selectedDates].sort().map((date) => {
-    const previous = records.get(date) ?? null;
-    const conflict = Boolean(previous?.periodStart && (action === 'clear' || !supportsStart(action)));
-    const next = action === 'clear' ? withoutObservation(previous) : {
-      ...previous, date, bleeding: action, periodStart: Boolean(previous?.periodStart && !conflict)
-    };
-    return { date, next, expected: previous };
-  });
-  const conflicts = changes.filter((change) => change.expected?.periodStart && !change.next?.periodStart);
-  if (conflicts.length === 0) {
-    await saveBulk(changes);
-    return;
-  }
-  const fragment = document.createDocumentFragment();
-  for (const change of conflicts) {
-    const row = document.createElement('li');
-    row.dataset.date = change.date;
-    const heading = document.createElement('h3');
-    heading.textContent = dateLabel(change.date);
-    const before = document.createElement('p');
-    before.textContent = `Before: ${recordSummary(change.expected)}`;
-    const after = document.createElement('p');
-    after.textContent = `After: ${recordSummary(change.next)}. Removing the period start needs your approval.`;
-    const label = document.createElement('label');
-    label.className = 'checkbox-label';
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.dataset.date = change.date;
-    checkbox.addEventListener('change', updateBulkCommit);
-    label.append(checkbox, `Remove period start on ${dateLabel(change.date)}`);
-    row.append(heading, before, after, label);
-    fragment.append(row);
-  }
-  pendingBulk = changes;
-  bulkReturnAction = action;
-  $('bulk-preview').replaceChildren(fragment);
-  $('bulk-summary').textContent = `${action === 'clear' ? 'Clear observations' : `Set bleeding to ${BLEEDING_LABELS[action].toLowerCase()}`} for ${changes.length} ${changes.length === 1 ? 'day' : 'days'}. ${conflicts.length} ${conflicts.length === 1 ? 'period start needs' : 'period starts need'} removal approval.`;
-  $('bulk-error').hidden = true;
-  editing = true;
-  updateBulkCommit();
-  $('bulk-editor').showModal();
-  $('bulk-preview').querySelector('input').focus();
-}
-
-$('bulk-editor').addEventListener('close', () => {
-  editing = false;
-  refreshUpdate();
-  pendingBulk = undefined;
-  $('bulk-preview').replaceChildren();
-  updateBulkCommit();
-  const target = selectionMode ?
-    [...document.querySelectorAll('[data-bulk-action]')].find((button) => button.dataset.bulkAction === bulkReturnAction) :
-    $('select-days');
-  target.focus();
-});
-
-$('cancel-bulk').addEventListener('click', () => {
-  if (!busy) $('bulk-editor').close();
-});
-
-async function saveBulk(edits) {
-  if (busy) return;
-  setBusy(true);
-  $('bulk-error').hidden = true;
-  try {
-    const result = await storage.replaceDays(edits);
-    const { changes } = result;
-    applyState(result);
-    const changed = changes.filter((change) => change.changed);
-    if (changed.length > 0) offerUndo(result);
-    announce(changed.length > 0 ?
-      `Saved batch: ${changed.length} ${changed.length === 1 ? 'day' : 'days'} changed.` :
-      'No changes to save.', changed.length > 0);
-    setBusy(false);
-    cancelSelection();
-    if ($('bulk-editor').open) $('bulk-editor').close();
-    else $('select-days').focus();
-  } catch (error) {
-    setBusy(false);
-    showSelectionError(error);
-    if ($('bulk-editor').open) {
-      $('bulk-error').textContent = error.message;
-      $('bulk-error').hidden = false;
-    }
-  }
-}
-
-$('bulk-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  if (busy || !pendingBulk) return;
-  const missing = [...$('bulk-preview').querySelectorAll('input')].find((checkbox) => !checkbox.checked);
-  if (missing) {
-    $('bulk-error').textContent = 'Approve each conflicting period-start removal, or go back to change the selection or action.';
-    $('bulk-error').hidden = false;
-    missing.focus();
-    return;
-  }
-  saveBulk(pendingBulk);
-});
-
-$('refresh-records').addEventListener('click', async () => {
-  if (busy || editing || !storage || !selectionMode) return;
-  setBusy(true);
-  try {
-    applyState(await storage.readState());
-    clearSelectionError();
-    announce('Calendar records refreshed. Review selected days, then choose an action again.');
-    setBusy(false);
-    const selectedDay = [...$('calendar').querySelectorAll('button')]
-      .find((button) => selectedDates.has(button.dataset.date) && !button.disabled);
-    (selectedDay ?? $('cancel-selection')).focus();
-  } catch (error) {
-    setBusy(false);
-    showSelectionError(error);
-  }
-});
-
-$('select-days').addEventListener('click', () => {
-  if (!storage || busy || editing) return;
-  editorRequest++;
-  selectionMode = true;
-  updateSelectionControls();
-  renderCalendar();
-  announce('Tap the days you want to change, then choose a flow below. You can move between months.', true);
-  ($('calendar').querySelector('[aria-current="date"]:not(:disabled)') ??
-    $('calendar').querySelector('button:not(:disabled)'))?.focus();
-});
-
-$('cancel-selection').addEventListener('click', () => {
-  if (busy) return;
-  cancelSelection();
-  announce('Selection cancelled. No records changed.');
-  $('select-days').focus();
-});
-
-for (const button of document.querySelectorAll('[data-bulk-action]')) {
-  button.addEventListener('click', () => applyBulkAction(button.dataset.bulkAction));
 }
 
 async function undoEdit() {
@@ -997,9 +780,8 @@ async function undoEdit() {
     const restored = await storage.restore(undo);
     applyState(restored);
     discardUndo();
-    announce(changes.length === 0 ? 'Undid the history review edit.' : changes.length === 1 ?
-      `Undid the edit to ${dateLabel(changes[0].date)}.` :
-      `Undid the batch edit to ${changes.length} days.`);
+    announce(changes.length === 0 ? 'Undid the history review edit.' :
+      `Undid the edit to ${dateLabel(changes[0].date)}.`);
   } catch (error) {
     if (error.code === 'DIARY_RESET') discardUndo();
     announce(error.message);
@@ -1017,10 +799,7 @@ for (const button of document.querySelectorAll('nav [data-page]')) {
     if (busy) return;
     if (button.getAttribute('aria-current') !== 'page') dismissSaveNotice();
     editorRequest++;
-    if (button.dataset.page !== 'calendar' && selectionMode) {
-      cancelSelection();
-      announce('Selection cancelled. No records changed.');
-    } else announce('', true);
+    announce('', true);
     for (const navButton of document.querySelectorAll('nav [data-page]')) {
       if (navButton === button) navButton.setAttribute('aria-current', 'page');
       else navButton.removeAttribute('aria-current');
@@ -1192,15 +971,13 @@ $('data-editor').addEventListener('close', () => {
 function clearDiaryMemory() {
   discardUndo();
   editorRequest++;
-  original = selectedDate = returnFocus = pendingConflict = pendingBulk = pendingReview = undefined;
-  bulkReturnAction = reviewReturnSpan = reviewReturnSection = undefined;
-  selectedDates.clear();
-  selectionMode = false;
-  for (const id of ['day-form', 'bulk-form', 'review-form']) $(id).reset();
+  original = selectedDate = returnFocus = pendingConflict = pendingReview = undefined;
+  reviewReturnSpan = reviewReturnSection = undefined;
+  for (const id of ['day-form', 'review-form']) $(id).reset();
   for (const id of [
     'editor-heading', 'editor-current', 'editor-error', 'conflict-message', 'resolve-conflict',
-    'bulk-preview', 'bulk-summary', 'bulk-error', 'review-heading', 'review-boundaries',
-    'review-starts', 'review-existing', 'review-error', 'selection-error-message', 'settings-error'
+    'review-heading', 'review-boundaries', 'review-starts', 'review-existing', 'review-error',
+    'settings-error'
   ]) $(id).replaceChildren();
   $('review-add-date').removeAttribute('min');
   $('review-add-date').removeAttribute('max');
@@ -1238,7 +1015,6 @@ $('data-form').addEventListener('submit', async (event) => {
 });
 
 renderRecords();
-updateSelectionControls();
 announce('Loading your diary...', true);
 try {
   storage = await openStorage();

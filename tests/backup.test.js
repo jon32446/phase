@@ -5,7 +5,7 @@ import { createBackup, createCSV, parseBackup, sameState } from '../src/backup.j
 const today = '2026-11-08';
 const record = (date, bleeding = 'medium', periodStart = true) => ({ date, bleeding, periodStart });
 const sample = () => ({
-  records: [record('2026-10-01'), record('2026-10-28'), record('2026-11-05', 'none', false)],
+  records: [record('2026-10-01'), record('2026-10-28'), record('2026-11-05', 'spotting', false)],
   reviews: [{
     id: '2026-10-01/2026-10-28', start: '2026-10-01', end: '2026-10-28',
     answer: 'unsure', starts: ['2026-10-01', '2026-10-28'], needsReview: true, missingUnresolved: true
@@ -57,13 +57,30 @@ test('only version 3 accepts standalone ovulation marks and preserves them throu
   assert.equal(createCSV(state, today).includes(today), false);
 });
 
+test('all supported JSON versions drop only the retired observation and preserve other diary data', () => {
+  for (const version of [1, 2, 3]) {
+    const state = sample();
+    const retired = record('2026-11-06', 'none', false);
+    const kept = version === 1 ? [] : [
+      { ...record('2026-11-07', 'none', false), note: 'Synthetic note' },
+      ...(version === 3 ? [{ ...record(today, 'none', false), ovulation: true }] : [])
+    ];
+    const legacy = { format: 'phase-backup', version, ...state, records: [...state.records, retired, ...kept] };
+    const restored = parseBackup(JSON.stringify(legacy), today);
+    assert.deepEqual(restored, { ...state, records: [...state.records,
+      ...kept.map((day) => ({ ...day, bleeding: null }))] });
+    assert.equal(createCSV(restored, today), createCSV(state, today));
+    assert.throws(() => createBackup({ ...state, records: [retired] }, today), /bleeding/);
+  }
+});
+
 test('CSV exports only recorded observations with explicit marker values, sorted by date', () => {
   const state = sample();
   state.records[0].note = '=1+2\nSynthetic text';
   state.records.push({ date: today, bleeding: null, periodStart: false, note: 'Standalone note' });
   state.records.reverse();
   assert.equal(createCSV(state, today),
-    'date,bleeding,periodStart\r\n2026-10-01,medium,true\r\n2026-10-28,medium,true\r\n2026-11-05,none,false\r\n');
+    'date,bleeding,periodStart\r\n2026-10-01,medium,true\r\n2026-10-28,medium,true\r\n2026-11-05,spotting,false\r\n');
 });
 
 test('malformed, unsupported, duplicate, future, or inconsistent backups are rejected whole', () => {
@@ -74,10 +91,15 @@ test('malformed, unsupported, duplicate, future, or inconsistent backups are rej
     [(backup) => { backup.extra = 'not silently discarded'; }, /fields/],
     [(backup) => { backup.records = {}; }, /must be a list/],
     [(backup) => { backup.records.push(backup.records[0]); }, /Duplicate/],
+    [(backup) => { backup.records.push(record('2026-11-05', 'none', false)); }, /Duplicate/],
     [(backup) => { backup.reviews.push(backup.reviews[0]); }, /Duplicate/],
     [(backup) => { backup.dismissals.push(backup.dismissals[0]); }, /Duplicate/],
     [(backup) => { backup.records[0].bleeding = '=WEBSERVICE("example")'; }, /bleeding/],
+    [(backup) => { backup.records[2].bleeding = ['spotting']; }, /bleeding/],
     [(backup) => { backup.records[0].bleeding = 'spotting'; }, /period start/],
+    [(backup) => { backup.records[0].bleeding = 'none'; }, /period start/],
+    [(backup) => { backup.records[2] = { ...record('2026-11-05', 'none', false), ovulation: 1 }; }, /ovulation/],
+    [(backup) => { backup.records.push(record('2026-11-09', 'none', false)); }, /future/],
     [(backup) => { backup.records[0].note = 42; }, /note/],
     [(backup) => { backup.records[0].note = ' \n '; }, /note/],
     [(backup) => { backup.records[2].bleeding = null; }, /needs a bleeding observation, a note, or an ovulation mark/],

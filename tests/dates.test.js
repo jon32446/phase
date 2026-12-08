@@ -32,14 +32,13 @@ test('invalid dates are rejected rather than normalised', () => {
 });
 
 test('observations never implicitly create starts and invalid starts are rejected', () => {
-  for (const bleeding of ['none', 'spotting', 'light', 'medium', 'heavy']) {
+  for (const bleeding of ['spotting', 'light', 'medium', 'heavy']) {
     const record = { date: '2026-11-01', bleeding, periodStart: false };
     assert.deepEqual(validateRecord(record), record);
   }
-  for (const bleeding of ['none', 'spotting']) {
-    assert.throws(() => validateRecord({ date: '2026-11-01', bleeding, periodStart: true }));
-  }
+  assert.throws(() => validateRecord({ date: '2026-11-01', bleeding: 'spotting', periodStart: true }));
+  assert.throws(() => validateRecord({ date: '2026-11-01', bleeding: 'none', periodStart: false }));
   assert.throws(() => validateRecord({ date: '2026-11-01', bleeding: 'unknown', periodStart: false }));
   assert.throws(() => validateRecord({ date: '2026-11-01', bleeding: 'heavy' }));
-  assert.equal(sameRecord(null, { date: '2026-11-01', bleeding: 'none', periodStart: false }), false);
+  assert.equal(sameRecord(null, { date: '2026-11-01', bleeding: 'spotting', periodStart: false }), false);
 });

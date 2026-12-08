@@ -20,6 +20,85 @@ async function update(page, version = '2') {
   await expect(page.locator('#update-notice')).toBeVisible();
 }
 
+async function openLegacyDiary(page, records) {
+  await page.goto('/icon.svg');
+  await page.evaluate((records) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('phase-diary', 5);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      const days = db.createObjectStore('days', { keyPath: 'date' });
+      for (const record of records) days.put(record);
+      db.createObjectStore('metadata', { keyPath: 'key' }).put({ key: 'schemaVersion', value: 5 });
+      db.createObjectStore('reviews', { keyPath: 'id' });
+      db.createObjectStore('dismissals', { keyPath: 'id' });
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        window.legacyConnectionClosed = true;
+      };
+      resolve();
+    };
+  }), records);
+}
+
+test('cached shell migrates a legacy diary offline while another tab is open', async ({ page, context }) => {
+  const other = await context.newPage();
+  await openLegacyDiary(other, [
+    { date: '2026-11-02', bleeding: 'none', periodStart: false },
+    { date: '2026-11-03', bleeding: 'none', periodStart: false, note: 'Synthetic note', ovulation: true },
+    { date: '2026-11-04', bleeding: 'medium', periodStart: true }
+  ]);
+  await page.goto('/icon.svg');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('./sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page.clock.install({ time: new Date('2026-11-08T12:00:00Z') });
+  await page.goto('/');
+  await expect(page.locator('#status')).toHaveText('Local records ready.');
+  expect(await other.evaluate(() => window.legacyConnectionClosed)).toBe(true);
+  expect(await other.evaluate(() => new Promise((resolve) => {
+    const request = indexedDB.open('phase-diary', 5);
+    request.onerror = () => resolve(request.error.name);
+    request.onsuccess = () => { request.result.close(); resolve('Unexpectedly opened'); };
+  }))).toBe('VersionError');
+  await expect(day(page)).toHaveAccessibleName(/Not recorded$/);
+  await expect(day(page).locator('.day-value')).toBeEmpty();
+  await expect(page.locator('#calendar [data-date="2026-11-03"]'))
+    .toHaveAccessibleName(/Not recorded, has a note, ovulation you marked/);
+  await expect(page.locator('#calendar [data-date="2026-11-04"]')).toHaveAccessibleName(/Medium, period start/);
+  await page.reload();
+  await day(page).click();
+  await page.getByRole('radio', { name: 'Light', exact: true }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(day(page)).toHaveAccessibleName(/Light$/);
+});
+
+test('an invalid legacy daily record rolls back the entire schema upgrade', async ({ page, context }) => {
+  const other = await context.newPage();
+  const records = [
+    { date: '2026-11-02', bleeding: 'none', periodStart: false },
+    { date: '2026-11-03', bleeding: 'none', periodStart: true }
+  ];
+  await openLegacyDiary(other, records);
+  await page.goto('/');
+  await expect(page.locator('#storage-error')).toContainText('Your saved records are unchanged.');
+  expect(await other.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('phase-diary', 5);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const days = db.transaction('days').objectStore('days').getAll();
+      days.onsuccess = () => { db.close(); resolve(days.result); };
+      days.onerror = () => { db.close(); reject(days.error); };
+    };
+  }))).toEqual(records);
+});
+
 for (const path of ['/', '/phase/']) {
   test(`offline reload, editing, export, deletion and static-only caches under ${path}`, async ({ page, context }) => {
     await ready(page, path);
@@ -110,9 +189,6 @@ for (const path of ['/', '/phase/']) {
     await expect(restart(page)).toBeDisabled();
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(restart(page)).toBeEnabled();
-    await page.getByRole('button', { name: 'Select days', exact: true }).click();
-    await expect(restart(page)).toBeDisabled();
-    await page.getByRole('button', { name: 'Cancel selection' }).click();
     await page.getByRole('button', { name: 'History', exact: true }).click();
     // Add a start so the history-review editor is available.
     await page.getByRole('button', { name: 'Calendar', exact: true }).click();

@@ -26,9 +26,7 @@ async function ready(page, dates = REGULAR, path = '/') {
     const { openStorage } = await import(new URL('src/storage.js', location.href));
     const storage = await openStorage();
     try {
-      await storage.replaceDays(dates.map((date) => ({
-        date, next: { date, bleeding: 'medium', periodStart: true }, expected: null
-      })));
+      for (const date of dates) await storage.replaceDay(date, { date, bleeding: 'medium', periodStart: true }, null);
     } finally {
       storage.db.close();
     }
@@ -244,7 +242,7 @@ test('known-missing completed gaps are excluded; Unsure stays blocking without r
 test('dismissal persists without resolving history or replacing the previous ordinary Undo', async ({ page }) => {
   await ready(page, LONG);
   await page.locator('#calendar button[data-date="2026-11-02"]').click();
-  await page.getByRole('radio', { name: 'No bleeding', exact: true }).check();
+  await page.getByRole('radio', { name: 'Spotting', exact: true }).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('#day-editor')).not.toBeVisible();
   const description = await page.locator('#undo-description').textContent();

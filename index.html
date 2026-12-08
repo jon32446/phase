@@ -29,7 +29,6 @@
       <symbol id="icon-shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></symbol>
       <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
       <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m9 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12"/></symbol>
-      <symbol id="icon-none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="m7 17 10-10"/></symbol>
       <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2Z"/></symbol>
     </defs>
   </svg>
@@ -59,7 +58,7 @@
       </div>
     </div>
     <div id="update-notice" class="update-notice" aria-live="polite" hidden>
-      <div><strong>A fresh version is ready</strong><p>Restart keeps your saved records, but clears Undo. Other windows stay as they are.</p><p>Finish or cancel any open edit, selected days, or restore/delete preview first.</p></div>
+      <div><strong>A fresh version is ready</strong><p>Restart keeps your saved records, but clears Undo. It does not reload other windows.</p><p>Finish or cancel any open edit or restore/delete preview first.</p></div>
       <button id="restart-update" type="button" disabled>Restart to update</button>
     </div>
 
@@ -87,14 +86,12 @@
               <span><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start"/></svg>Period start</span>
               <span id="period-estimate-key" hidden><svg class="icon start-icon" aria-hidden="true"><use href="#icon-start-estimate"/></svg>Estimated period start</span>
             </div>
-            <button id="select-days" class="text-button" type="button" disabled>Select days</button>
           </div>
           <p id="fertility-warning" class="fertility-warning" hidden>Do not use these estimates for contraception.</p>
           <details class="calendar-key">
             <summary>Calendar guide</summary>
-            <p>Tap today or a past day to log or edit. Future days are view-only. Blank days have no entry. Choose 'No bleeding' when you want to record that observation.</p>
+            <p>Tap today or a past day to log or edit. Future days are view-only. If a day has no bleeding symbol, bleeding was not logged.</p>
             <div class="legend">
-              <span><svg class="icon" aria-hidden="true"><use href="#icon-none"/></svg>No bleeding</span>
               <span><span class="spotting-mark" aria-hidden="true"></span>Spotting</span>
               <span><svg class="icon" aria-hidden="true"><use href="#icon-drop"/></svg>Light</span>
               <span><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Medium</span>
@@ -106,7 +103,6 @@
               <span id="fertile-window-key" hidden><i class="fertile-swatch" aria-hidden="true"></i>Estimated fertile window</span>
             </div>
             <p id="fertility-help" hidden>Ovulation timing can vary even in regular cycles. Days outside the estimated window can still be fertile. Estimates for completed cycles count back from a recorded period start.</p>
-            <p>Select days to log several days together, even across months. This never adds period starts.</p>
           </details>
         </div>
         <aside class="diary-aside" aria-label="Your diary at a glance">
@@ -126,21 +122,6 @@
           </div>
           <div class="reassurance"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><div><strong>Your diary. Your device.</strong><p>No accounts, no tracking, no sharing your records. Back up what matters in Settings.</p></div></div>
         </aside>
-      </div>
-      <div id="selection-bar" class="selection-bar" role="group" aria-label="Selected days" hidden>
-        <div class="selection-heading"><div><strong id="selection-count" aria-live="polite"></strong><p>Choose what to log for these days.</p></div><button id="cancel-selection" class="text-button" type="button">Cancel selection</button></div>
-        <div class="selection-actions">
-          <button type="button" data-bulk-action="none"><svg class="icon" aria-hidden="true"><use href="#icon-none"/></svg>None</button>
-          <button type="button" data-bulk-action="spotting"><span class="spotting-mark" aria-hidden="true"></span>Spotting</button>
-          <button type="button" data-bulk-action="light"><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg></span>Light</button>
-          <button type="button" data-bulk-action="medium"><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Medium</button>
-          <button type="button" data-bulk-action="heavy"><span class="drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span>Heavy</button>
-          <button type="button" data-bulk-action="clear" class="danger text-button">Clear observations</button>
-        </div>
-        <div id="selection-error" hidden>
-          <p id="selection-error-message" class="error" role="alert"></p>
-          <button id="refresh-records" type="button" hidden>Refresh calendar records</button>
-        </div>
       </div>
     </section>
 
@@ -246,7 +227,6 @@
       <p id="editor-current" class="muted"></p>
       <fieldset id="bleeding" class="flow-choices">
         <legend>How was your flow?</legend>
-        <label><input type="radio" name="bleeding" value="none"><span class="flow-option"><span class="flow-symbol"><svg class="icon" aria-hidden="true"><use href="#icon-none"/></svg></span><span>No bleeding</span></span></label>
         <label><input type="radio" name="bleeding" value="spotting"><span class="flow-option"><span class="flow-symbol"><span class="spotting-mark" aria-hidden="true"></span></span><span>Spotting</span></span></label>
         <label><input type="radio" name="bleeding" value="light"><span class="flow-option"><span class="flow-symbol drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg></span><span>Light</span></span></label>
         <label><input type="radio" name="bleeding" value="medium"><span class="flow-option"><span class="flow-symbol drops" aria-hidden="true"><svg class="icon"><use href="#icon-drop"/></svg><svg class="icon"><use href="#icon-drop"/></svg></span><span>Medium</span></span></label>
@@ -268,15 +248,6 @@
         <p id="conflict-message" role="alert"></p><button id="resolve-conflict" class="danger" type="button"></button><button id="keep-editing" type="button">Keep editing</button>
       </div>
       <div class="editor-actions day-actions"><button id="save-day" class="primary" type="submit">Save<svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg></button><button id="clear-day" class="danger text-button" type="button">Clear bleeding observation</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="bulk-editor" aria-labelledby="bulk-heading" aria-describedby="bulk-help">
-    <form id="bulk-form">
-      <p class="eyebrow">ONE THING TO CHECK</p><h2 id="bulk-heading">Remove these period starts?</h2>
-      <p id="bulk-help">This change would remove the period starts below. Approve each removal to save, or go back and change your selection. Nothing changes until the whole batch saves.</p>
-      <p id="bulk-summary"></p><ul id="bulk-preview" class="bulk-preview"></ul><p id="bulk-error" class="error" role="alert" hidden></p>
-      <div class="editor-actions"><button id="save-bulk" class="primary" type="submit">Save batch</button><button id="cancel-bulk" type="button">Back to selection</button></div>
     </form>
   </dialog>
 

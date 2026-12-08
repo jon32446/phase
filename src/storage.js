@@ -1,5 +1,5 @@
 import { localToday, parseDate } from './dates.js';
-import { sameRecord, validateRecord } from './records.js';
+import { removeLegacyBleeding, sameRecord, validateLegacyRecord, validateRecord } from './records.js';
 import {
   containsDate, expandReviewSpan, overlaps, sameReview, sameReviews,
   startDates, startsInSpan, validateReview
@@ -8,8 +8,7 @@ import { deriveInsights, sameDismissal, validateDismissal } from './predictions.
 import { sameState, validateState } from './backup.js';
 
 export const DATABASE_NAME = 'phase-diary';
-// Older app versions would drop ovulation marks when rewriting daily records.
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 function storageError(error) {
   if (error?.name === 'QuotaExceededError') {
@@ -45,6 +44,25 @@ export function openStorage(factory = globalThis.indexedDB) {
       }
       if (event.oldVersion < 2) db.createObjectStore('reviews', { keyPath: 'id' });
       if (event.oldVersion < 3) db.createObjectStore('dismissals', { keyPath: 'id' });
+      if (event.oldVersion > 0 && event.oldVersion < 6) {
+        const transaction = request.transaction;
+        const days = transaction.objectStore('days').openCursor();
+        days.onsuccess = () => {
+          const cursor = days.result;
+          if (!cursor) return;
+          try {
+            const record = validateLegacyRecord(cursor.value);
+            if (record.bleeding === 'none') {
+              const next = removeLegacyBleeding(record);
+              if (next) cursor.update(next);
+              else cursor.delete();
+            }
+            cursor.continue();
+          } catch {
+            transaction.abort();
+          }
+        };
+      }
       request.transaction.objectStore('metadata').put({ key: 'schemaVersion', value: SCHEMA_VERSION });
     };
     request.onsuccess = () => {
@@ -89,7 +107,7 @@ class DiaryStorage {
   }
 
   replaceDay(date, next, expected) {
-    return this.replaceDays([{ date, next, expected }]);
+    return this.commit({ edits: [{ date, next, expected }] });
   }
 
   readState() {
@@ -122,10 +140,6 @@ class DiaryStorage {
       };
       transaction.onabort = () => reject(storageError(transaction.error));
     });
-  }
-
-  replaceDays(edits) {
-    return this.commit({ edits });
   }
 
   readOvulationPreference() {
@@ -232,7 +246,7 @@ class DiaryStorage {
     const changes = edits.map(({ date, next, expected }) => {
       parseDate(date);
       if (date > today) throw new RangeError('Future dates are view-only.');
-      if (dates.has(date)) throw new TypeError('A batch cannot edit the same day twice.');
+      if (dates.has(date)) throw new TypeError('A transaction cannot edit the same day twice.');
       dates.add(date);
       const record = next === null ? null : validateRecord(next);
       const previous = expected === null ? null : validateRecord(expected);
@@ -271,7 +285,7 @@ class DiaryStorage {
             const starts = startDates([...days.values()]);
             const stale = () => {
               throw Object.assign(new Error(
-                'History changed elsewhere. Refresh the calendar records, or cancel and reopen the editor to review the latest history before editing.'
+                'History changed elsewhere. Cancel and reopen the editor to review the latest history before editing.'
               ), { code: 'STALE_RECORD' });
             };
             for (const change of changes) {

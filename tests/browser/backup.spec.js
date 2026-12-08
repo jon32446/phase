@@ -142,6 +142,26 @@ for (const path of ['/', '/phase/']) {
   });
 }
 
+test('legacy no-bleeding entries are normalized before restore counts and export', async ({ page }) => {
+  await ready(page);
+  await preview(page, JSON.stringify({
+    format: 'phase-backup', version: 3, ...sample,
+    records: [...sample.records,
+      { date: '2026-11-06', bleeding: 'none', periodStart: false },
+      { date: '2026-11-07', bleeding: 'none', periodStart: false, note: 'Synthetic note', ovulation: true }]
+  }));
+  await expect(page.locator('#data-incoming')).toHaveText(/4 daily observations.*1 note, 1 ovulation mark/);
+  await confirm(page);
+  await expect(page.locator('#status')).toHaveText(/Backup restored/);
+  expect(await state(page)).toEqual({ ...sample, records: [...sample.records,
+    { date: '2026-11-07', bleeding: null, periodStart: false, note: 'Synthetic note', ovulation: true }] });
+  await page.getByText('Need a spreadsheet instead?', { exact: true }).click();
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export-csv').click();
+  const csv = await readFile(await (await downloaded).path(), 'utf8');
+  expect(csv).toBe('date,bleeding,periodStart\r\n' + sample.records.map(({ date }) => `${date},medium,true\r\n`).join(''));
+});
+
 test('invalid imports never open a confirmation, alter records, or replace Undo', async ({ page }) => {
   await ready(page);
   const expected = await state(page);
@@ -276,7 +296,7 @@ test('deletion works without a network and clears all stores without touching un
     storage.db.close();
     return { values, unrelated: localStorage.getItem('unrelated-app') };
   })).toEqual({
-    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 5 }],
+    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 6 }],
     unrelated: 'leave alone'
   });
   await context.setOffline(false);

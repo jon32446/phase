@@ -4,17 +4,17 @@
 
 ## Record and correct your history
 
-Choose **Log today** or tap a past calendar date. Record no bleeding, spotting, light, medium, or heavy bleeding, and mark period starts separately. You can correct old entries at any time.
+Choose **Log today** or tap a past calendar date. Record spotting or light, medium, or heavy bleeding, and mark period starts separately. You can correct old entries at any time.
 
-Blank days have no entry. Choose **No bleeding** when you want to record that observation. You do not need to log every day for your period-start history to be useful.
+If a day has no bleeding symbol, bleeding was not logged. You do not need to log every day for your period-start history to be useful.
 
-Use **Select days** to edit bleeding observations across multiple dates or months. If an edit would conflict with an existing period-start marker, Phase asks you to resolve it before saving.
+To clear a day’s bleeding entry, open the date and choose **Clear bleeding observation**. If that removes a period start, Phase asks you to confirm.
 
 ### Write and read notes
 
 Open a day and choose **Add a note**. Write what you want to remember and choose **Save**. You can leave the bleeding choices blank when you only want to write a note.
 
-A note icon marks the date in the calendar. Open that date to read or edit its note. To remove the note, erase its text and save. Clearing bleeding observations on one day or several days keeps saved notes. Notes do not affect cycle estimates.
+A note icon marks the date in the calendar. Open that date to read or edit its note. To remove the note, erase its text and save. Clearing a bleeding observation keeps the saved note. Notes do not affect cycle estimates.
 
 ### Mark ovulation
 
@@ -24,7 +24,7 @@ Open a day and choose **Mark ovulation on this day**, then save. You can mark ov
 
 The save confirmation offers **Undo**. If you dismiss the confirmation or change tabs, **Undo last edit** remains in the header.
 
-Undo covers the last changed edit, batch, or history-review answer. It remains available until your next successful changed edit or a reload. Unchanged saves, cancelled edits, failed saves, navigation, and elapsed time do not replace it. Successful backup restores and complete deletion clear Undo.
+Undo covers the last changed day or history-review answer. It remains available until your next successful changed edit or a reload. Unchanged saves, cancelled edits, failed saves, navigation, and elapsed time do not replace it. Successful backup restores and complete deletion clear Undo.
 
 ## Understand your history
 
@@ -70,7 +70,7 @@ Choose a JSON backup with **Preview restore**. Phase validates the file and show
 
 **Restoring replaces your entire diary. It does not merge entries and cannot be undone.** Save a backup of your current diary first if you want to keep it. An empty backup intentionally replaces the diary with no records.
 
-Phase can restore older backups. Check the note count in the preview: if the incoming backup has no notes, restoring it removes any notes currently in the diary. Older copies of Phase need to update before they can restore the new backup format.
+Phase can restore older backups. It leaves bleeding unlogged on days with the retired **No bleeding** value and keeps any notes or ovulation marks on those dates. Check the note count in the preview: if the incoming backup has no notes, restoring it removes any notes currently in the diary.
 
 Invalid backups and failed writes leave existing data intact. If your stored diary changes while a preview is open, open a fresh preview before confirming.
 
@@ -94,7 +94,7 @@ Deletion also works offline once the app is loaded. Cached application files rem
 
 Visit Phase online first and check **Settings > Here, even offline** for confirmation that setup succeeded. After that, the same address can load offline. Installation is optional and its availability varies by browser.
 
-Phase checks for updates when you open it or return to it. Once an update has downloaded, **A fresh version is ready** offers **Restart to update**. Finish or cancel any editing, day selection, restore/deletion preview, or save first.
+Phase checks for updates when you open it or return to it. Once an update has downloaded, **A fresh version is ready** offers **Restart to update**. Finish or cancel any editing, restore/deletion preview, or save first.
 
 Restart preserves saved records but clears memory-only Undo. Minimizing the app does not apply an update or discard a draft. Other open windows are not automatically restarted. If you close all Phase windows, a downloaded update can activate before the next visit.
 

@@ -1,5 +1,5 @@
 import { localToday, parseDate } from './dates.js';
-import { validateRecord } from './records.js';
+import { removeLegacyBleeding, validateLegacyRecord, validateRecord } from './records.js';
 import { overlaps, startDates, startsInSpan, validateReview } from './history.js';
 import { validateDismissal } from './predictions.js';
 
@@ -31,14 +31,14 @@ export function validateState(state, today = localToday()) {
   return validateDiary(state, today, BACKUP_VERSION);
 }
 
-function validateDiary(state, today, version) {
+function validateDiary(state, today, version, legacy = false) {
   parseDate(today);
   fields(state, ['records', 'reviews', 'dismissals'], 'diary');
   const records = entries(state.records, (value) => [
     ...RECORD_FIELDS,
     ...(version >= 2 && Object.hasOwn(value ?? {}, 'note') ? ['note'] : []),
     ...(version >= 3 && Object.hasOwn(value ?? {}, 'ovulation') ? ['ovulation'] : [])
-  ], validateRecord, 'date', 'daily record');
+  ], legacy ? validateLegacyRecord : validateRecord, 'date', 'daily record');
   const reviews = entries(state.reviews,
     ['id', 'start', 'end', 'answer', 'starts', 'needsReview', 'missingUnresolved'],
     validateReview, 'id', 'history review');
@@ -62,7 +62,7 @@ function validateDiary(state, today, version) {
   if (dismissals.some((span) => span.anchor !== null && span.anchor !== starts.at(-1))) {
     throw new TypeError('An open check-in dismissal does not match the latest start.');
   }
-  return { records, reviews, dismissals };
+  return { records: legacy ? records.map(removeLegacyBleeding).filter(Boolean) : records, reviews, dismissals };
 }
 
 export function createBackup(state, today = localToday()) {
@@ -81,7 +81,7 @@ export function parseBackup(text, today = localToday()) {
   }
   fields(value, ['format', 'version', 'records', 'reviews', 'dismissals'], 'backup');
   return validateDiary({ records: value.records, reviews: value.reviews, dismissals: value.dismissals },
-    today, value.version);
+    today, value.version, true);
 }
 
 export function sameState(a, b) {

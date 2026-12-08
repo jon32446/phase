@@ -19,7 +19,7 @@ Write warm, direct, concrete copy that helps someone use their diary. Avoid "X, 
 |---|---|
 | "An estimate, not a promise." | "Your next period may start around these dates. The timing can vary." |
 | "A diary, not a diagnosis." | "Phase cannot diagnose health conditions. Do not rely on its estimates for contraception." |
-| "A blank day means not recorded, not no bleeding." | "Blank days have no entry. Choose 'No bleeding' when you want to record that observation." |
+| "A blank day means not recorded, not no bleeding." | "If a day has no bleeding symbol, bleeding was not logged." |
 | "Exports are unencrypted; store them securely." | "Keep this unencrypted file somewhere secure." |
 
 Keep ordinary negatives such as "I'm not sure", "Your change was not saved", and "cannot be undone". Preserve uncertainty, privacy caveats, and explicit data-loss and contraception warnings. Never replace a precise warning with reassuring language that weakens its meaning.

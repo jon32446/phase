@@ -51,8 +51,7 @@ test('keyboard journeys preserve focus through logging, reviews, exports, restor
   const date = page.locator('#calendar [data-date="2026-11-02"]');
   await tabTo(page, date);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('radio', { name: 'No bleeding', exact: true })).toBeFocused();
-  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Spotting', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Tab');
@@ -111,15 +110,11 @@ test('keyboard journeys preserve focus through logging, reviews, exports, restor
   await expect(page.locator('#delete-data')).toBeFocused();
 });
 
-test('keyboard focus stays above fixed save, selection and navigation overlays', async ({ page }) => {
+test('keyboard focus stays above fixed save and navigation overlays', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 640 });
   await ready(page);
   await recordStart(page);
   await page.locator('#calendar [data-date="2026-11-08"]').focus();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('#select-days')).toBeFocused();
-  await unobscured(page.locator('#select-days'));
-  await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   const guide = page.locator('.calendar-key summary');
   await expect(guide).toBeFocused();
@@ -162,15 +157,10 @@ test('200 percent text reflows at 320px without clipping navigation or dialogs',
   for (const weekday of await page.locator('.weekdays span').all()) {
     expect(await weekday.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
-  await page.locator('#select-days').click();
   await page.locator('#calendar [data-date="2026-11-02"]').click();
-  await expect.poll(async () => {
-    const selection = await page.locator('#selection-bar').boundingBox();
-    const navigation = await page.locator('nav').boundingBox();
-    return selection.y + selection.height <= navigation.y;
-  }).toBe(true);
-  await page.locator('[data-bulk-action="heavy"]').click();
-  await expect(page.locator('#selection-bar')).not.toBeVisible();
+  await page.getByRole('radio', { name: 'Heavy', exact: true }).check();
+  await page.locator('#save-day').click();
+  await expect(page.locator('#day-editor')).not.toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await expect.poll(async () => {
     const notice = await page.locator('#save-notice').boundingBox();
@@ -185,14 +175,10 @@ test('mobile controls have touch-sized targets and supporting text retains contr
   await recordStart(page);
   await page.locator('#dismiss-save').click();
   await touchTargets(page.locator('body'));
-  await page.locator('#select-days').click();
   await page.locator('#calendar [data-date="2026-11-02"]').click();
-  await touchTargets(page.locator('#selection-bar'));
-  await page.locator('[data-bulk-action="none"]').click();
-  await touchTargets(page.locator('#bulk-editor'));
+  await touchTargets(page.locator('#day-editor'));
   await page.keyboard.press('Escape');
-  await expect(page.locator('#bulk-editor')).not.toBeVisible();
-  await page.locator('#cancel-selection').click();
+  await expect(page.locator('#day-editor')).not.toBeVisible();
 
   const contrast = await page.locator('#estimate-note').evaluate((element) => {
     const rgb = (color) => color.match(/[\d.]+/g).slice(0, 3).map(Number);
