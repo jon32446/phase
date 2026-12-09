@@ -37,7 +37,7 @@ test('older backups restore and version 3 preserves standalone and observation n
   state.records.push({ date: today, bleeding: null, periodStart: false, note: 'Standalone note' });
   assert.throws(() => parseBackup(JSON.stringify(legacy), today), /fields/);
   const backup = createBackup(state, today);
-  assert.equal(backup.version, 3);
+  assert.equal(backup.version, 4);
   assert.deepEqual(parseBackup(JSON.stringify({ ...backup, version: 2 }), today), state);
   assert.deepEqual(parseBackup(JSON.stringify(backup), today), state);
   const changed = structuredClone(state);
@@ -45,7 +45,7 @@ test('older backups restore and version 3 preserves standalone and observation n
   assert.ok(!sameState(state, changed));
 });
 
-test('only version 3 accepts standalone ovulation marks and preserves them through JSON', () => {
+test('version 3 and later accept standalone ovulation marks and preserve them through JSON', () => {
   const state = sample();
   const marked = { date: today, bleeding: null, periodStart: false, ovulation: true };
   state.records.push(marked);
@@ -55,6 +55,23 @@ test('only version 3 accepts standalone ovulation marks and preserves them throu
   backup.records.at(-1).ovulation = 'yes';
   assert.throws(() => parseBackup(JSON.stringify(backup), today), /Invalid ovulation marker/);
   assert.equal(createCSV(state, today).includes(today), false);
+});
+
+test('version 4 preserves standalone cycle observations and rejects invalid nested fields', () => {
+  const state = sample();
+  state.records.push({
+    ...record(today, null, false), mucus: { sensation: 'damp' },
+    temperature: { unit: 'F', hundredths: 9770, time: '06:15', disturbed: true, disturbanceDecision: 'exclude' }
+  });
+  const backup = createBackup(state, today);
+  assert.deepEqual(parseBackup(JSON.stringify(backup), today), state);
+  assert.throws(() => parseBackup(JSON.stringify({ ...backup, version: 3 }), today), /Invalid daily record fields/);
+  assert.ok(!createCSV(state, today).includes(today));
+  backup.records.at(-1).temperature.disturbed = false;
+  assert.throws(() => parseBackup(JSON.stringify(backup), today), /disturbed reading/);
+  delete backup.records.at(-1).temperature;
+  backup.records.at(-1).mucus.appearance = ['none'];
+  assert.throws(() => parseBackup(JSON.stringify(backup), today), /valid mucus/);
 });
 
 test('all supported JSON versions drop only the retired observation and preserve other diary data', () => {
@@ -102,7 +119,7 @@ test('malformed, unsupported, duplicate, future, or inconsistent backups are rej
     [(backup) => { backup.records.push(record('2026-11-09', 'none', false)); }, /future/],
     [(backup) => { backup.records[0].note = 42; }, /note/],
     [(backup) => { backup.records[0].note = ' \n '; }, /note/],
-    [(backup) => { backup.records[2].bleeding = null; }, /needs a bleeding observation, a note, or an ovulation mark/],
+    [(backup) => { backup.records[2].bleeding = null; }, /needs an observation, a note, or an ovulation mark/],
     [(backup) => { backup.records[0].date = '2026-02-30'; }, /valid YYYY/],
     [(backup) => { backup.records.push(record('2026-11-09')); }, /future/],
     [(backup) => { backup.reviews[0].starts = []; }, /context/],

@@ -11,7 +11,8 @@ A free and open-source menstrual cycle diary. Record what you remember, correct 
 - Review your cycle history and clarify gaps without needing to log every day.
 - See a next-period date range and a calendar flag for the best-estimate date when there is enough usable history.
 - Mark ovulation yourself, and opt in to [calendar estimates of ovulation and fertile days](docs/diary-guide.md#how-ovulation-estimates-work). The fertile-day highlight uses your marked dates when you add them.
-- Save and restore complete JSON backups, export observations as CSV, or delete your saved data.
+- Log cervical mucus and basal temperature, then see them alongside bleeding in the [Cycle chart](docs/diary-guide.md#cycle-chart). When the standard-cycle checks establish both dates, the chart highlights potentially fertile days. The chart and Calendar forecast are separate. Do not rely on either for contraception.
+- Save and restore complete JSON backups, export bleeding observations as CSV, or delete your saved data.
 - Use it offline after setup, and install it on your home screen.
 
 Phase cannot diagnose health conditions. Do not rely on its estimates for contraception.
@@ -61,7 +62,7 @@ If you already have diary entries, save a JSON backup before switching browsers 
 
 Your cycle records stay in your browser on your device. Phase does not send them to anyone. There are no accounts, analytics, advertising, tracking, cloud sync, or third-party runtime resources. You can edit, export, or delete your records at any time.
 
-**Browser storage can be lost.** Keep your own JSON backups through **Settings > Save a backup**. JSON backups include notes and ovulation marks. The observations CSV leaves them out. Both files are unencrypted, so keep them somewhere secure. Installing Phase does not back up your diary or transfer it between devices.
+**Browser storage can be lost.** Keep your own JSON backups through **Settings > Save a backup**. JSON backups include notes, ovulation marks, mucus, and temperatures. The CSV contains only bleeding observations and period starts. Both files are unencrypted, so keep them somewhere secure. Installing Phase does not back up your diary or transfer it between devices.
 
 GitHub Pages hosts the app and receives ordinary website-request metadata. Other apps on the same GitHub Pages origin could technically read Phase's stored data. As the owner of that address, I promise that no other app I publish there will read or share your Phase records. A dedicated hosting origin remains future work. You can also host Phase yourself on a separate domain or subdomain.
 
@@ -95,6 +96,8 @@ npm run check
 ```
 
 These setup commands install development packages and a browser. See the [test notes](docs/technical-reference.md#testing) for prerequisites, individual suites, and coverage limits. Real-device and screen-reader testing remain best-effort follow-up work. Use synthetic health data in tests, screenshots, and public issues.
+
+The [Cycle chart rules and workbook audit](docs/sensiplan/README.md) explain how Phase derives the checks and what the tests cover.
 
 [Optional future ideas](TODO.md) · [Archived first-release specification](docs/first-release-plan.md)
 

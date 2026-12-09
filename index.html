@@ -16,6 +16,7 @@
     <defs>
       <symbol id="icon-drop" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0c0-5-5-9-7-13Z" fill="currentColor"/><path d="M8 15a4 4 0 0 0 3 4" fill="none" stroke="white" stroke-width="1.5" stroke-linecap="round"/></symbol>
       <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18m-13 5h2m4 0h2"/></symbol>
+      <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l4-4 3 2 5-6"/></symbol>
       <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v6l4 2"/></symbol>
       <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--surface, #fffdf9)"/><circle cx="15" cy="17" r="3" fill="var(--surface, #fffdf9)"/></symbol>
       <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
@@ -38,6 +39,7 @@
     <span class="header-note"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg>Just you and your diary</span>
     <nav aria-label="Main">
       <button type="button" aria-current="page" data-page="calendar"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg><span>Calendar</span></button>
+      <button type="button" data-page="chart"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg><span>Cycle chart</span></button>
       <button type="button" data-page="history"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg><span>History</span></button>
       <button type="button" data-page="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg><span>Settings</span></button>
     </nav>
@@ -123,6 +125,13 @@
           <div class="reassurance"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg><div><strong>Your diary. Your device.</strong><p>No accounts, no tracking, no sharing your records. Back up what matters in Settings.</p></div></div>
         </aside>
       </div>
+    </section>
+
+    <section id="chart-page" aria-labelledby="chart-heading" hidden>
+      <div class="page-heading">
+        <div><p class="eyebrow">DAY BY DAY</p><h1 id="chart-heading">Cycle chart</h1><p class="page-intro">See your temperature, mucus, and bleeding together.</p></div>
+      </div>
+      <div id="cycle-chart" class="calendar-card"></div>
     </section>
 
     <section id="history-page" aria-labelledby="history-heading" hidden>
@@ -234,6 +243,27 @@
       </fieldset>
       <label class="checkbox-label period-toggle"><input id="period-start" type="checkbox" name="periodStart"><span><strong>Period started this day</strong><small>Mark the first day of your period.</small></span><svg class="icon" aria-hidden="true"><use href="#icon-start"/></svg></label>
       <label class="checkbox-label ovulation-toggle"><input id="ovulation" type="checkbox" name="ovulation"><strong>Mark ovulation on this day</strong><svg class="icon ovulation-marker" aria-hidden="true"><use href="#icon-ovulation"/></svg></label>
+      <details id="cycle-fields">
+        <summary>Mucus and temperature</summary>
+        <p class="field-help">If your mucus changes during the day, record the strongest sign you noticed.</p>
+        <label for="mucus-sensation">What did you feel?</label>
+        <select id="mucus-sensation"><option value="">Not recorded</option></select>
+        <label for="mucus-appearance">What did you see?</label>
+        <select id="mucus-appearance"><option value="">Not recorded</option></select>
+        <label for="temperature">Basal temperature</label>
+        <div class="temperature-fields">
+          <input id="temperature" type="number" step="0.01" inputmode="decimal">
+          <select id="temperature-unit" aria-label="Temperature unit"><option value="C">°C</option><option value="F">°F</option></select>
+        </div>
+        <label for="temperature-time">Measurement time (optional)</label>
+        <input id="temperature-time" type="time">
+        <label class="checkbox-label"><input id="temperature-disturbed" type="checkbox">Disturbed reading</label>
+        <div id="temperature-decision-field" hidden>
+          <label for="temperature-decision">Use this reading in the check?</label>
+          <select id="temperature-decision"><option value="">Decide later</option><option value="include">Include</option><option value="exclude">Exclude</option></select>
+        </div>
+        <button id="clear-temperature" type="button" class="text-button" hidden>Clear temperature reading</button>
+      </details>
       <div class="note-editor">
         <button id="add-note" class="text-button" type="button" aria-controls="note-field"><svg class="icon" aria-hidden="true"><use href="#icon-note"/></svg>Add a note</button>
         <div id="note-field" hidden>

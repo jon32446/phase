@@ -96,7 +96,7 @@ for (const path of ['/', '/phase/']) {
     const json = await jsonEvent;
     expect(json.suggestedFilename()).toBe('phase-backup.json');
     const text = await readFile(await json.path(), 'utf8');
-    expect(JSON.parse(text)).toEqual({ format: 'phase-backup', version: 3, ...expected });
+    expect(JSON.parse(text)).toEqual({ format: 'phase-backup', version: 4, ...expected });
     const csvEvent = page.waitForEvent('download');
     await page.getByText('Need a spreadsheet instead?', { exact: true }).click();
     await page.locator('#export-csv').click();
@@ -296,7 +296,7 @@ test('deletion works without a network and clears all stores without touching un
     storage.db.close();
     return { values, unrelated: localStorage.getItem('unrelated-app') };
   })).toEqual({
-    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 6 }],
+    values: [{ key: 'resetToken', value: expect.any(String) }, { key: 'schemaVersion', value: 7 }],
     unrelated: 'leave alone'
   });
   await context.setOffline(false);

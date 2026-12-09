@@ -155,7 +155,7 @@ for (const path of ['/', '/phase/']) {
         url: request.url, text: await (await cache.match(request)).text()
       })));
     });
-    expect(cached).toHaveLength(13);
+    expect(cached).toHaveLength(16);
     for (const entry of cached) {
       const url = new URL(entry.url);
       expect(url.pathname.startsWith(path)).toBe(true);

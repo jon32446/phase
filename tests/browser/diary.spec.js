@@ -31,6 +31,105 @@ async function storedRecords(page) {
   });
 }
 
+test('cycle chart edits share the diary, preserve both signals, and can be undone', async ({ page }) => {
+  await start(page, '/phase/');
+  await edit(page, '2026-11-01', 'medium', true);
+  await page.getByRole('button', { name: 'Cycle chart', exact: true }).click();
+  const chart = page.locator('#cycle-chart');
+  const chartDay = chart.locator('[data-date="2026-11-02"]');
+  await chartDay.click();
+  await page.getByLabel('What did you feel?').selectOption('damp');
+  await page.getByLabel('What did you see?').selectOption('none');
+  await page.getByLabel('Basal temperature', { exact: true }).fill('97.70');
+  await page.getByLabel('Temperature unit').selectOption('F');
+  await page.getByLabel('Measurement time (optional)').fill('06:15');
+  await page.getByLabel('Disturbed reading').check();
+  await page.getByLabel('Use this reading in the check?').selectOption('exclude');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(editor(page)).not.toBeVisible();
+  await expect(chartDay).toBeFocused();
+  await expect(chartDay).toHaveAccessibleName(/97\.70 °F at 06:15, excluded, Damp/);
+  await chartDay.click();
+  await page.getByRole('button', { name: 'Clear temperature reading' }).click();
+  await save.click();
+  await expect(chartDay).toHaveAccessibleName(/no temperature, Damp/);
+  await page.getByRole('button', { name: 'Undo last edit' }).click();
+  await expect(chartDay).toHaveAccessibleName(/97\.70 °F/);
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  await edit(page, '2026-11-02', 'light');
+  await day(page, '2026-11-02').click();
+  await page.getByRole('button', { name: 'Clear bleeding observation' }).click();
+  await expect(editor(page)).not.toBeVisible();
+  expect((await storedRecords(page)).at(-1)).toEqual({
+    date: '2026-11-02', bleeding: null, periodStart: false,
+    mucus: { sensation: 'damp', appearance: 'none' },
+    temperature: { unit: 'F', hundredths: 9770, time: '06:15', disturbed: true, disturbanceDecision: 'exclude' }
+  });
+});
+
+test('cycle chart highlights potentially fertile days only when both checks establish dates', async ({ page }) => {
+  await start(page);
+  await page.evaluate(async () => {
+    const { openStorage } = await import('/src/storage.js');
+    const store = await openStorage();
+    try {
+      for (const [month, count, riseDay] of [['09', 14, 11], ['10', 10, 7], ['11', 8, null]]) {
+        for (let day = 1; day <= count; day++) {
+          const date = `2026-${month}-${String(day).padStart(2, '0')}`;
+          await store.replaceDay(date, { date, bleeding: day === 1 ? 'medium' : null, periodStart: day === 1,
+            mucus: { sensation: day === (riseDay ?? 3) ? 'wet-slippery' : 'neutral', appearance: 'none' },
+            ...(riseDay ? { temperature: { unit: 'C', hundredths: day < riseDay ? 3620 : 3650 } } : {})
+          }, null);
+        }
+      }
+    } finally {
+      store.db.close();
+    }
+  });
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText('Local records ready.');
+  await page.getByRole('button', { name: 'Cycle chart', exact: true }).click();
+  const chart = page.locator('#cycle-chart');
+  const chartDay = (date) => chart.locator(`[data-date="${date}"]`);
+  const highlights = chart.locator('.cycle-fertility[data-fertile]');
+  await expect(chart.getByText(/Opening check: day 1/)).toBeVisible();
+  await expect(chart.getByText('Closing check incomplete')).toBeVisible();
+  await expect(chart.getByRole('heading', { name: 'Potentially fertile days' })).toBeVisible();
+  await expect(chart.getByText('The potentially fertile span may still be open.')).toBeVisible();
+  await expect(highlights).toHaveCount(0);
+  await expect(chartDay('2026-11-01')).toHaveAccessibleName(/Fertility unknown$/);
+  await chart.getByRole('button', { name: 'Previous cycle' }).click();
+  await expect(chart.getByText('Days 4 to 10, including the closing day.')).toBeVisible();
+  await expect(chart.getByText('Day 10, evening')).toBeVisible();
+  await expect(chart.getByText('Completed on day 9')).toBeVisible();
+  await expect(chart.getByText('S: mucus such as cloudy, creamy or sticky', { exact: true })).toBeVisible();
+  await expect(chart.getByText(/^S\+: wet or slippery sensation/)).toBeVisible();
+  await expect(chartDay('2026-10-07')).toHaveAccessibleName(/first higher reading, mucus peak/);
+  await expect(highlights).toHaveCount(7);
+  for (const date of ['2026-10-04', '2026-10-10']) {
+    await expect(chartDay(date)).toHaveAccessibleName(/Potentially fertile$/);
+  }
+  for (const date of ['2026-10-03', '2026-10-11']) {
+    await expect(chartDay(date)).toHaveAccessibleName(/Fertility unknown$/);
+  }
+  await chartDay('2026-10-10').click();
+  await expect(editor(page).getByText(/Potentially fertile\./)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(chartDay('2026-10-10')).toBeFocused();
+  const spaceBelowTimeline = await chart.locator('.cycle-scroll').evaluate((scroll) =>
+    scroll.getBoundingClientRect().top + scroll.clientHeight -
+      scroll.querySelector('.cycle-column-marks').getBoundingClientRect().bottom);
+  expect(spaceBelowTimeline).toBeGreaterThanOrEqual(16);
+  await chart.getByRole('button', { name: 'Previous cycle' }).click();
+  await expect(chart.getByText('Day 14, evening')).toBeVisible();
+  await expect(chart.getByText('Phase cannot highlight potentially fertile days without an opening date.')).toBeVisible();
+  await expect(chart.getByText(/opening check needs a confirmed rise/i)).toBeVisible();
+  await expect(highlights).toHaveCount(0);
+  await chart.getByRole('button', { name: 'Next cycle' }).click();
+  await expect(highlights).toHaveCount(7);
+});
+
 test('ovulation marks survive clearing bleeding and can be removed without leaving a blank record', async ({ page }) => {
   await start(page);
   const date = '2026-11-02';
@@ -390,7 +489,7 @@ test('day editor works by keyboard, contains focus, and returns it on Escape and
   await expect(page.getByRole('radio', { name: 'Spotting', exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Save', exact: true }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#editor-error')).toHaveText(/Choose a bleeding observation/);
+  await expect(page.locator('#editor-error')).toHaveText(/Record an observation/);
   await expect(page.getByRole('radio', { name: 'Spotting', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(editor(page)).not.toBeVisible();
@@ -470,7 +569,7 @@ test('runtime requests contain only static assets, no health data or external re
   for (const request of requests) {
     const url = new URL(request.url);
     expect(url.origin).toBe(new URL(baseURL).origin);
-    expect(url.pathname).toMatch(/^\/phase\/(?:index\.html|styles\.css|sw\.js|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup)\.js)?$/);
+    expect(url.pathname).toMatch(/^\/phase\/(?:index\.html|styles\.css|sw\.js|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup|cycle-chart|sensiplan|sensiplan-mucus)\.js)?$/);
     expect(url.search).toBe('');
     expect(url.hash).toBe('');
     expect(request.body).toBeNull();
@@ -486,9 +585,9 @@ test('runtime requests contain only static assets, no health data or external re
   expect(cached).toHaveLength(1);
   for (const { name, urls } of cached) {
     expect(name).toContain('/phase/:');
-    expect(urls).toHaveLength(13);
+    expect(urls).toHaveLength(16);
     for (const url of urls) {
-      expect(url).toMatch(/\/phase\/(?:index\.html|styles\.css|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup)\.js)?$/);
+      expect(url).toMatch(/\/phase\/(?:index\.html|styles\.css|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup|cycle-chart|sensiplan|sensiplan-mucus)\.js)?$/);
     }
   }
 });

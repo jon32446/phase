@@ -58,6 +58,16 @@ The **Estimated fertile window** covers the five days before ovulation and the o
 
 Ovulation timing can vary even in regular cycles. Days outside the estimated window can still be fertile. Do not use these estimates for contraception. See the [research behind the count-back rule and its limits](technical-reference.md#evidence-behind-ovulation-estimates).
 
+## Cycle chart
+
+Open **Mucus and temperature** in the day editor to record what you felt and saw, plus one basal temperature reading. You can leave fields blank or save them on a day with no bleeding. Temperature starts in Celsius for a new entry. You can switch to Fahrenheit and optionally record the time. If the reading was disturbed, flag it and choose whether to include it in the check. Use **Clear temperature reading** to remove the reading and its details, then save.
+
+Open **Cycle chart** to see temperature, mucus, and bleeding aligned by cycle day. Mark a period start to anchor the chart. Use the arrow buttons to browse cycles, and tap a day number to open the same daily editor. On narrower screens, scroll the timeline sideways. Missing temperatures break the line. A cross marks an excluded reading and an open circle marks a disturbance that still needs a decision. The scale uses Celsius and the day editor preserves the original unit.
+
+The closing check uses the selected chart. The opening check needs usable prior temperature charts and can show the first recorded mucus sign even when it cannot supply a date. When both checks establish dates, the **Fertility** row marks the opening day through the closing day as **Potentially fertile**. This span can be wider than the Calendar estimate because its boundaries come from the chart checks. Tap a day to see its fertility status in the editor. Days outside the highlight or in a cycle without both dates show **Fertility unknown**. For the current cycle, the summary tells you if an opening date is known but the potentially fertile span may still be open.
+
+These [standard-cycle checks](sensiplan/README.md) are separate from Calendar forecasts. They do not estimate an ovulation date or assess postpartum, breastfeeding, or post-hormonal cycles. Do not rely on the chart for contraception.
+
 ## Back up or move your diary
 
 In Settings, **Save a backup** downloads `phase-backup.json`. It includes notes, observations, period starts, ovulation marks, history-review answers, and check-in dismissals. The estimate display preference stays in this browser. Everything is read locally without uploading your diary.
@@ -78,7 +88,7 @@ To move between devices, browsers, or hosting addresses, save a backup in the ol
 
 ### Export a spreadsheet
 
-Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes bleeding observations and period-start markers. It leaves out notes, ovulation marks, days without a bleeding observation, history reviews, and check-in dismissals.
+Open **Need a spreadsheet instead?** in Settings and choose **Export observations CSV**. The resulting `phase-observations.csv` includes bleeding observations and period-start markers. It leaves out mucus, temperature, notes, ovulation marks, days without a bleeding observation, history reviews, and check-in dismissals.
 
 CSV is for working with observations in other tools. Use JSON for a complete backup that Phase can restore. Both formats are unencrypted.
 

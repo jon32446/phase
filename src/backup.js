@@ -3,7 +3,7 @@ import { removeLegacyBleeding, validateLegacyRecord, validateRecord } from './re
 import { overlaps, startDates, startsInSpan, validateReview } from './history.js';
 import { validateDismissal } from './predictions.js';
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 const FORMAT = 'phase-backup';
 const RECORD_FIELDS = ['date', 'bleeding', 'periodStart'];
 
@@ -37,7 +37,9 @@ function validateDiary(state, today, version, legacy = false) {
   const records = entries(state.records, (value) => [
     ...RECORD_FIELDS,
     ...(version >= 2 && Object.hasOwn(value ?? {}, 'note') ? ['note'] : []),
-    ...(version >= 3 && Object.hasOwn(value ?? {}, 'ovulation') ? ['ovulation'] : [])
+    ...(version >= 3 && Object.hasOwn(value ?? {}, 'ovulation') ? ['ovulation'] : []),
+    ...(version >= 4 && Object.hasOwn(value ?? {}, 'mucus') ? ['mucus'] : []),
+    ...(version >= 4 && Object.hasOwn(value ?? {}, 'temperature') ? ['temperature'] : [])
   ], legacy ? validateLegacyRecord : validateRecord, 'date', 'daily record');
   const reviews = entries(state.reviews,
     ['id', 'start', 'end', 'answer', 'starts', 'needsReview', 'missingUnresolved'],
@@ -76,7 +78,7 @@ export function parseBackup(text, today = localToday()) {
   } catch {
     throw new TypeError('This file is not valid JSON. Choose a Phase JSON backup.');
   }
-  if (value?.format !== FORMAT || ![1, 2, BACKUP_VERSION].includes(value.version)) {
+  if (value?.format !== FORMAT || ![1, 2, 3, BACKUP_VERSION].includes(value.version)) {
     throw new TypeError('Unsupported backup format or version. Choose a supported Phase JSON backup.');
   }
   fields(value, ['format', 'version', 'records', 'reviews', 'dismissals'], 'backup');

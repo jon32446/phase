@@ -332,7 +332,7 @@ test('version-one storage migrates without losing observations or period starts'
     const version = storage.db.version;
     storage.db.close();
     return version;
-  })).toBe(6);
+  })).toBe(7);
 });
 
 test('review dialog supports keyboard focus, touch-sized layout, and no-change saves preserve Undo', async ({ page }) => {

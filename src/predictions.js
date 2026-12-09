@@ -137,7 +137,7 @@ export function deriveInsights(records, reviews, dismissals, today) {
     }
   }
   return {
-    history: { ...base, intervals, summary: summarizeIntervals(intervals) },
+    history: { ...base, intervals, openBlocked, summary: summarizeIntervals(intervals) },
     checkins: [...checks.values()].filter((check) => !dismissals.some((dismissal) =>
       dismissal.id === check.id && sameStarts(dismissal.starts, check.starts))),
     forecast: {

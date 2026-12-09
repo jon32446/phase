@@ -1,5 +1,7 @@
 import { dateLabel, localToday, monthDays, monthLabel, parseDate, shiftMonth } from './dates.js';
-import { BLEEDING_LABELS, supportsStart } from './records.js';
+import { BLEEDING_LABELS, hasOtherObservations, sameCycleObservations, supportsStart } from './records.js';
+import { MUCUS_APPEARANCES, MUCUS_SENSATIONS } from './sensiplan-mucus.js';
+import { createCycleChart } from './cycle-chart.js';
 import { openStorage } from './storage.js';
 import {
   expandReviewSpan, overlaps, REVIEW_LABELS, reviewNeedsAttention, startDates
@@ -9,6 +11,10 @@ import { createBackup, createCSV, parseBackup } from './backup.js';
 import { setupOffline } from './offline.js';
 
 const $ = (id) => document.getElementById(id);
+const cycleChart = createCycleChart($('cycle-chart'), (date) => openEditor(date, { page: 'chart', date }));
+for (const [id, choices] of [['mucus-sensation', MUCUS_SENSATIONS], ['mucus-appearance', MUCUS_APPEARANCES]]) {
+  for (const [value, label] of Object.entries(choices)) $(id).add(new Option(label, value));
+}
 // Keep native keyboard scrolling clear of fixed controls and notifications.
 function updateScrollPadding() {
   const navigation = document.querySelector('nav');
@@ -354,6 +360,7 @@ function renderRecords() {
   const insights = deriveInsights(allRecords, reviews, dismissals, today);
   renderCalendar(today, allRecords, insights);
   renderHistory(insights);
+  if (!$('chart-page').hidden) cycleChart.render(records, insights.history, today);
 }
 
 function applyState(state) {
@@ -416,18 +423,30 @@ async function openEditor(date, focusTarget) {
       `Recorded: ${BLEEDING_LABELS[latest.bleeding]}${latest.periodStart ? ', period start' : ''}.` :
       latest ? 'Bleeding has not been logged.' : 'Nothing logged yet. Start with what you remember.';
     $('editor-current').textContent = current + (latest?.ovulation ? ' You marked ovulation.' : '');
+    if (focusTarget?.page === 'chart') $('editor-current').textContent += ` ${cycleChart.fertilityFor(date)}.`;
     $('editor-help').textContent = 'Only this day changes.';
     setChoice('bleeding', latest?.bleeding ?? '');
     $('period-start').checked = latest?.periodStart ?? false;
     $('ovulation').checked = latest?.ovulation ?? false;
     $('day-note').value = latest?.note ?? '';
+    $('cycle-fields').open = Boolean(latest?.mucus || latest?.temperature || focusTarget?.page === 'chart');
+    $('mucus-sensation').value = latest?.mucus?.sensation ?? '';
+    $('mucus-appearance').value = latest?.mucus?.appearance ?? '';
+    $('temperature').value = latest?.temperature ? (latest.temperature.hundredths / 100).toFixed(2) : '';
+    $('temperature-unit').value = latest?.temperature?.unit ?? 'C';
+    $('temperature-time').value = latest?.temperature?.time ?? '';
+    $('temperature-disturbed').checked = latest?.temperature?.disturbed ?? false;
+    $('temperature-decision').value = latest?.temperature?.disturbanceDecision ?? '';
+    $('temperature-decision-field').hidden = !$('temperature-disturbed').checked;
+    $('clear-temperature').hidden = !latest?.temperature;
     $('note-help').hidden = !latest?.note;
     showNoteField(Boolean(latest?.note));
     $('editor-error').hidden = true;
     clearConflict();
     setBusy(false);
     $('day-editor').showModal();
-    focusChoice('bleeding');
+    if (focusTarget?.page === 'chart') $('mucus-sensation').focus();
+    else focusChoice('bleeding');
   } catch (error) {
     announce(error.message);
   }
@@ -440,10 +459,15 @@ function closeEditor() {
 
 $('day-editor').addEventListener('close', () => {
   $('day-note').value = '';
+  $('day-form').reset();
+  $('cycle-fields').open = false;
+  $('temperature-decision-field').hidden = true;
+  $('clear-temperature').hidden = true;
   editing = false;
   refreshUpdate();
   clearConflict();
-  const container = returnFocus?.page === 'history' ? $('history') : $('calendar');
+  const container = returnFocus?.page === 'history' ? $('history') :
+    returnFocus?.page === 'chart' ? $('cycle-chart') : $('calendar');
   const target = [...container.querySelectorAll('button[data-date]')]
     .find((button) => button.dataset.date === returnFocus?.date);
   (target ?? document.querySelector('nav [aria-current="page"]')).focus();
@@ -623,6 +647,7 @@ function describeEdit(changes, reviewChanges) {
     return `History answer ${reviewChanges.every((change) => !change.next) ? 'removed' : 'updated'} for ${dateRange(start, end)}.`;
   }
   const { date, previous, next } = changes[0];
+  if (!sameCycleObservations(previous, next)) return `Updated diary for ${shortDate(date)}.`;
   const noteChange = previous?.note !== next?.note ?
     next?.note ? 'Note saved' : 'Note removed' : '';
   const note = noteChange ? ` ${noteChange}.` : '';
@@ -689,6 +714,28 @@ function editorNote() {
   return draft === saved.replace(/\r\n?/g, '\n') ? saved : draft;
 }
 
+function editorCycleObservations() {
+  const sensation = $('mucus-sensation').value;
+  const appearance = $('mucus-appearance').value;
+  const input = $('temperature');
+  const time = $('temperature-time').value;
+  const disturbed = $('temperature-disturbed').checked;
+  const disturbanceDecision = disturbed ? $('temperature-decision').value : '';
+  const unit = $('temperature-unit').value;
+  if (input.validity.badInput || (input.value && (!/^\d+(?:\.\d{1,2})?$/.test(input.value) ||
+      input.valueAsNumber <= (unit === 'C' ? 0 : 32) ||
+      !Number.isSafeInteger(Math.round(input.valueAsNumber * 100))))) {
+    throw new Error('Enter a positive temperature in °C or °F with up to two decimal places.');
+  }
+  if (!input.value && (time || disturbed)) throw new Error('Enter a temperature to save its time or disturbance.');
+  return {
+    ...(sensation || appearance ? { mucus: { ...(sensation ? { sensation } : {}), ...(appearance ? { appearance } : {}) } } : {}),
+    ...(input.value ? { temperature: { unit, hundredths: Math.round(input.valueAsNumber * 100),
+      ...(time ? { time } : {}), ...(disturbed ? { disturbed } : {}),
+      ...(disturbanceDecision ? { disturbanceDecision } : {}) } } : {})
+  };
+}
+
 $('add-note').addEventListener('click', () => {
   showNoteField(true);
   $('day-note').focus();
@@ -712,16 +759,25 @@ $('day-form').addEventListener('submit', (event) => {
     focusChoice('bleeding');
     return;
   }
-  if (bleeding === null && !note.trim() && !ovulation) {
-    if (original?.note || original?.ovulation) saveRecord(null);
+  let observations;
+  try {
+    observations = editorCycleObservations();
+  } catch (error) {
+    showEditorError(error.message);
+    $('cycle-fields').open = true;
+    $('temperature').focus();
+    return;
+  }
+  if (bleeding === null && !note.trim() && !ovulation && !hasOtherObservations(observations)) {
+    if (hasOtherObservations(original)) saveRecord(null);
     else {
-      showEditorError('Choose a bleeding observation, write a note, or mark ovulation to save this day.');
+      showEditorError('Record an observation, write a note, or mark ovulation to save this day.');
       focusChoice('bleeding');
     }
     return;
   }
   const record = { date: selectedDate, bleeding, periodStart, ...(note.trim() ? { note } : {}),
-    ...(ovulation ? { ovulation } : {}) };
+    ...(ovulation ? { ovulation } : {}), ...observations };
   if (record.periodStart && !supportsStart(bleeding)) {
     offerConflict({ ...record, periodStart: false },
       'A period start needs light, medium, or heavy flow. To save spotting, remove the period start or choose a different flow.',
@@ -744,10 +800,20 @@ $('clear-day').addEventListener('click', () => {
     $('ovulation').focus();
     return;
   }
+  try {
+    if (!sameCycleObservations(original, editorCycleObservations())) {
+      throw new Error('Save your mucus or temperature changes before clearing bleeding.');
+    }
+  } catch (error) {
+    showEditorError(error.message);
+    $('cycle-fields').open = true;
+    $('mucus-sensation').focus();
+    return;
+  }
   const next = withoutObservation(original);
   if (original.periodStart) {
     offerConflict(next,
-      'This removes the bleeding observation and period start. Any saved note or ovulation mark stays.',
+      'This removes the bleeding observation and period start. Other saved observations and notes stay.',
       'Remove observation and period start');
   } else saveRecord(next);
 });
@@ -766,9 +832,24 @@ for (const id of ['bleeding', 'period-start', 'ovulation']) {
   });
 }
 $('cancel-editor').addEventListener('click', closeEditor);
+$('cycle-fields').addEventListener('input', () => {
+  $('temperature-decision-field').hidden = !$('temperature-disturbed').checked;
+  if (!$('temperature-disturbed').checked) $('temperature-decision').value = '';
+  clearConflict();
+  $('editor-error').hidden = true;
+});
+$('clear-temperature').addEventListener('click', () => {
+  for (const id of ['temperature', 'temperature-time', 'temperature-decision']) $(id).value = '';
+  $('temperature-disturbed').checked = false;
+  $('temperature-decision-field').hidden = true;
+  $('clear-temperature').hidden = true;
+  clearConflict();
+  $('editor-error').hidden = true;
+  $('temperature').focus();
+});
 
 function withoutObservation(record) {
-  return record?.note || record?.ovulation ? { ...record, bleeding: null, periodStart: false } : null;
+  return hasOtherObservations(record) ? { ...record, bleeding: null, periodStart: false } : null;
 }
 
 async function undoEdit() {
@@ -903,10 +984,14 @@ function stateCounts(state) {
   const observations = state.records.filter((record) => record.bleeding !== null).length;
   const notes = state.records.filter((record) => record.note).length;
   const ovulation = state.records.filter((record) => record.ovulation).length;
+  const mucus = state.records.filter((record) => record.mucus).length;
+  const temperatures = state.records.filter((record) => record.temperature).length;
   return `${observations} daily ${observations === 1 ? 'observation' : 'observations'} ` +
     `(${starts} period ${starts === 1 ? 'start' : 'starts'}), ` +
     `${notes} ${notes === 1 ? 'note' : 'notes'}, ` +
     (ovulation ? `${ovulation} ovulation ${ovulation === 1 ? 'mark' : 'marks'}, ` : '') +
+    (mucus ? `${mucus} mucus ${mucus === 1 ? 'entry' : 'entries'}, ` : '') +
+    (temperatures ? `${temperatures} temperature ${temperatures === 1 ? 'reading' : 'readings'}, ` : '') +
     `${state.reviews.length} history ${state.reviews.length === 1 ? 'review' : 'reviews'}, ` +
     `${state.dismissals.length} check-in ${state.dismissals.length === 1 ? 'dismissal' : 'dismissals'}.`;
 }

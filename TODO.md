@@ -32,7 +32,7 @@ See the [README](README.md) for current capabilities and the [diary guide](docs/
 
 - [ ] Consider optional context for interpreting cycle history, such as explicitly recorded contraception changes or postpartum recovery, without inferring sensitive circumstances from bleeding patterns. This is separate from the first-release check-ins about whether period starts are missing; it does not establish a general interval-exclusion policy.
 
-- [ ] Consider optional cervical mucus, BBT, and LH observations as a separate project phase. Observation logging and physiological inference are different features; neither should turn calendar estimates into contraception guidance.
+- [ ] Explore optional LH observations and additional chart views if there is a concrete use case. Keep observation-based checks separate from Calendar forecasts unless there is evidence for a combined rule.
 
 - [ ] Consider clinically reviewed, non-diagnostic guidance only with an explicit evidence, audience, and wording review. Generic thresholds should not become automatic diagnoses.
 

@@ -163,7 +163,7 @@ for (const path of ['/', '/phase/']) {
     for (const request of requests) {
       const url = new URL(request.url);
       expect(url.origin).toBe(new URL(baseURL).origin);
-      expect(url.pathname).toMatch(/^\/(?:phase\/)?(?:index\.html|styles\.css|sw\.js|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup)\.js)?$/);
+      expect(url.pathname).toMatch(/^\/(?:phase\/)?(?:index\.html|styles\.css|sw\.js|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup|cycle-chart|sensiplan|sensiplan-mucus)\.js)?$/);
       expect(url.search).toBe('');
       expect(url.hash).toBe('');
       expect(request.data).toBeNull();
@@ -174,9 +174,9 @@ for (const path of ['/', '/phase/']) {
         (await (await caches.open(name)).keys()).map((request) => request.url)));
       return entries.flat();
     });
-    expect(cachedURLs).toHaveLength(13);
+    expect(cachedURLs).toHaveLength(16);
     for (const url of cachedURLs) {
-      expect(url).toMatch(/\/(?:phase\/)?(?:index\.html|styles\.css|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup)\.js)?$/);
+      expect(url).toMatch(/\/(?:phase\/)?(?:index\.html|styles\.css|manifest\.webmanifest|icon\.svg|src\/(?:app|offline|dates|records|storage|history|predictions|backup|cycle-chart|sensiplan|sensiplan-mucus)\.js)?$/);
     }
   });
 }

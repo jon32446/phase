@@ -59,6 +59,8 @@ test('keyboard journeys preserve focus through logging, reviews, exports, restor
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Mark ovulation on this day')).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.locator('#cycle-fields summary')).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Add a note' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#save-day')).toBeFocused();
@@ -133,7 +135,7 @@ test('200 percent text reflows at 320px without clipping navigation or dialogs',
     const sheet = document.styleSheets[0];
     sheet.insertRule(':root { font-size: 200%; }', sheet.cssRules.length);
   });
-  for (const screen of ['calendar', 'history', 'settings']) {
+  for (const screen of ['calendar', 'chart', 'history', 'settings']) {
     await page.locator(`nav [data-page="${screen}"]`).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     for (const button of await page.locator('nav button').all()) {
@@ -142,6 +144,7 @@ test('200 percent text reflows at 320px without clipping navigation or dialogs',
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
     if (screen === 'calendar') await page.locator('#log-today').click();
+    if (screen === 'chart') await page.locator('.cycle-day').last().click();
     if (screen === 'history') await page.locator('#open-span button').click();
     if (screen === 'settings') await page.locator('#delete-data').click();
     const dialog = page.locator('dialog[open]');

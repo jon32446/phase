@@ -1,11 +1,12 @@
 // Bump this for every published change to the application shell.
-const VERSION = '13';
+const VERSION = '17';
 const PREFIX = `phase-shell:${self.registration.scope}:`;
 const CACHE = `${PREFIX}${VERSION}`;
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/app.js', './src/offline.js', './src/dates.js', './src/records.js',
-  './src/storage.js', './src/history.js', './src/predictions.js', './src/backup.js'
+  './src/storage.js', './src/history.js', './src/predictions.js', './src/backup.js',
+  './src/cycle-chart.js', './src/sensiplan.js', './src/sensiplan-mucus.js'
 ].map((path) => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', (event) => {

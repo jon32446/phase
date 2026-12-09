@@ -248,6 +248,42 @@ input[type="checkbox"] { width: 21px; height: 21px; flex-shrink: 0; margin: 0; c
 .note-editor label { display: block; font-size: .85rem; font-weight: 650; margin-bottom: .4rem; }
 .note-editor textarea { display: block; width: 100%; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 12px; background: #fffdf9; color: var(--ink); font: inherit; font-size: max(1rem, 16px); line-height: 1.5; resize: vertical; }
 .note-editor .field-help { margin: .35rem 0 0; }
+#cycle-fields { margin-top: .6rem; }
+#cycle-fields label:not(.checkbox-label) { display: block; margin-top: .6rem; color: var(--ink); font-weight: 650; }
+#cycle-fields select, #cycle-fields input:not([type="checkbox"]) { min-width: 0; min-height: 44px; width: 100%; padding: .45rem .6rem; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); font-size: 1rem; }
+#cycle-fields .checkbox-label { margin-top: .4rem; }
+.temperature-fields { display: grid; grid-template-columns: minmax(0, 1fr) 5rem; gap: .5rem; }
+.cycle-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem 1rem; padding: .85rem 1rem; margin-bottom: 1rem; border-radius: 14px; }
+.cycle-summary h3 { color: var(--accent); font-size: .85rem; }
+.cycle-summary p { font-size: .8rem; }
+.cycle-toolbar .month-controls button { font-size: 1.2rem; }
+.cycle-summary-wide { grid-column: 1 / -1; }
+.cycle-figure { margin: 0; }
+.cycle-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--line); border-radius: 12px; padding: .35rem; }
+.cycle-axis { display: grid; grid-template-rows: 164px 44px repeat(4, 25px); align-items: center; padding-right: .35rem; text-align: right; color: var(--muted); font-size: .7rem; }
+.cycle-scale { position: relative; display: grid; align-content: space-between; height: 150px; padding-top: 0; font-variant-numeric: tabular-nums; }
+.cycle-axis-unit { position: absolute; right: 2.45rem; top: 0; }
+.cycle-scroll { overflow-x: auto; overscroll-behavior-inline: contain; padding-bottom: 1.25rem; }
+.cycle-scroll svg { display: block; }
+.chart-gridline { stroke: var(--line); }
+.chart-event { stroke: var(--accent); stroke-dasharray: 3 4; opacity: .55; }
+.chart-trace { stroke: var(--accent); stroke-width: 2; }
+.chart-point { fill: var(--accent); }
+.chart-flagged { fill: none; stroke: #375d70; stroke-width: 1.8; }
+.cycle-columns { display: flex; width: max-content; }
+.cycle-column { width: 44px; text-align: center; }
+.cycle-day { width: 44px; padding: 0; border-color: transparent; background: transparent; }
+.cycle-column-marks { display: grid; grid-template-rows: repeat(4, 25px); color: var(--accent); font-size: .75rem; }
+.cycle-column-marks span { border-top: 1px solid var(--line); line-height: 24px; }
+.cycle-fertility { color: var(--muted); }
+.cycle-fertility[data-fertile] { background: #e1efe9; border-block: 1px solid #4a8177; }
+.cycle-flow { position: relative; min-height: 24px; }
+.cycle-flow::after { content: ""; position: absolute; width: 8px; height: calc(var(--flow-level, 0) * 4px); border-radius: 2px; bottom: 4px; left: calc(50% - 4px); background: var(--flow); }
+.cycle-legend { margin-bottom: .35rem; }
+@media (max-width: 580px) {
+  .cycle-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cycle-summary > :nth-child(2) { grid-column: 1 / -1; }
+}
 .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: 1.25rem; }
 .editor-actions button { flex-grow: 1; font-size: .8rem; }
 .day-actions { flex-direction: column; align-items: stretch; }

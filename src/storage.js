@@ -8,7 +8,7 @@ import { deriveInsights, sameDismissal, validateDismissal } from './predictions.
 import { sameState, validateState } from './backup.js';
 
 export const DATABASE_NAME = 'phase-diary';
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 function storageError(error) {
   if (error?.name === 'QuotaExceededError') {

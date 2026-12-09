@@ -34,18 +34,19 @@ When the database version changes, older connections close. Older app versions c
 | 4 | Added optional daily notes, including notes on days without a bleeding observation. Existing rows did not need rewriting. The version bump prevented older app versions from dropping notes when saving a day. |
 | 5 | Added optional ovulation marks and stored the estimate display preference in `metadata`. Existing rows did not need rewriting. The version bump prevented older app versions from dropping ovulation marks when saving a day. |
 | 6 | Removed the retired `none` bleeding value in one upgrade transaction. Rows with a note or ovulation mark keep those values and get `bleeding: null`. Rows that only recorded `none` are deleted. |
+| 7 | Added optional daily mucus and temperature observations. No row rewrite is needed. The version bump prevents older copies of the app from dropping the new fields during edits. |
 
 ## JSON backup format
 
-**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 3`, and three arrays. Restore also accepts versions 1 and 2. Version 1 has no notes, and neither older version has ovulation marks. The backup version is separate from the internal IndexedDB schema version.
+**Save a backup** produces `phase-backup.json` with `format: "phase-backup"`, `version: 4`, and three arrays. Restore also accepts versions 1–3. Notes arrived in version 2, ovulation marks in version 3, and cycle observations in version 4. The backup version is separate from the internal IndexedDB schema version.
 
 | Array | Fields |
 |---|---|
-| `records` | `date`, `bleeding` (`null` on a day with only a note or ovulation mark), Boolean `periodStart`, optional nonblank text `note`, optional Boolean `ovulation` (written only when `true`) |
+| `records` | `date`, `bleeding` (`null` when not recorded), Boolean `periodStart`, optional nonblank text `note`, optional Boolean `ovulation` (written only when `true`), optional `mucus` and `temperature` |
 | `reviews` | `id`, inclusive `start`/`end` dates, `answer` (`complete`, `missing`, or `unsure`), recorded `starts`, Boolean `needsReview`, Boolean `missingUnresolved` |
 | `dismissals` | `id`, inclusive `start`/`end` dates, `anchor` (the latest start for open spans, otherwise `null`), recorded `starts` |
 
-Backups include stale review answers and unresolved missing-start warnings. They exclude derived estimates, the browser's estimate display preference, session Undo, and application schema metadata.
+`mucus` stores one or both of `sensation` and `appearance` as diary choice identifiers. `temperature` stores `unit` (`C` or `F`), integer `hundredths`, optional `time` (`HH:MM`), optional Boolean `disturbed`, and optional `disturbanceDecision` (`include` or `exclude`, only for a disturbed reading). Backups include stale review answers and unresolved missing-start warnings. They exclude derived chart checks and estimates, the browser's estimate display preference, session Undo, and application schema metadata.
 
 Review IDs are `start/end`. Dismissal IDs are `span:start/end` or `open:anchor`. All review and dismissal start contexts must match the backup's actual starts within their fixed spans, even when a review needs attention. Reviews may share a boundary date.
 
@@ -61,7 +62,7 @@ date,bleeding,periodStart
 
 Rows appear in ascending date order, with one recorded day per row. Dates use `YYYY-MM-DD`. Bleeding is `spotting`, `light`, `medium`, or `heavy`, and period-start markers are `true` or `false`. For example, the synthetic row `2026-01-03,spotting,false` records spotting without a period start.
 
-Dates without a bleeding observation are omitted, including days with only a note or an ovulation mark. CSV excludes note text, ovulation marks, reviews, and dismissals and cannot be restored into Phase.
+Dates without a bleeding observation are omitted. CSV excludes mucus, temperatures, note text, ovulation marks, reviews, and dismissals and cannot be restored into Phase.
 
 ## Evidence behind ovulation estimates
 

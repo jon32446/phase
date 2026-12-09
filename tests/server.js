@@ -13,7 +13,8 @@ const assets = new Map([
   ['src/app.js', '.js'], ['src/dates.js', '.js'],
   ['src/records.js', '.js'], ['src/storage.js', '.js'], ['src/history.js', '.js'],
   ['src/predictions.js', '.js'], ['src/backup.js', '.js'],
-  ['src/offline.js', '.js'], ['sw.js', '.js'],
+  ['src/offline.js', '.js'], ['src/cycle-chart.js', '.js'], ['src/sensiplan.js', '.js'],
+  ['src/sensiplan-mucus.js', '.js'], ['sw.js', '.js'],
   ['manifest.webmanifest', '.webmanifest'], ['icon.svg', '.svg']
 ]);
 
